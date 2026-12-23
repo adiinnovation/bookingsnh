@@ -23,11 +23,12 @@
   </section>
 
   <section id="dashboard" class="hidden">
-    <div class="d-flex align-items-center justify-content-between gap-2 mb-3"><div><h4 class="mb-0">Doctor management</h4><div class="muted">Changes are saved to the central database and shown on the public website.</div></div><button id="logoutBtn" class="btn btn-outline-danger btn-sm">Logout</button></div>
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3"><div><h4 class="mb-0">Hospital management</h4><div class="muted">Manage appointments, users, doctors and date-wise booking availability.</div></div><button id="logoutBtn" class="btn btn-outline-danger btn-sm">Logout</button></div>
     <nav class="admin-tabs" aria-label="Management sections">
       <button type="button" class="admin-tab active" data-tab="appointmentsTab">Appointment bookings</button>
       <button type="button" class="admin-tab" data-tab="usersTab" id="usersTabButton">User management</button>
       <button type="button" class="admin-tab" data-tab="doctorsTab" id="doctorsTabButton">Doctors</button>
+      <button type="button" class="admin-tab" data-tab="availabilityTab" id="availabilityTabButton">Date-wise booking availability</button>
     </nav>
     <div id="appointmentsTab" class="tab-content-panel">
     <div class="panel mb-3">
@@ -69,6 +70,9 @@
         </form>
       </div></div>
     </div>
+
+    </div>
+    <div id="availabilityTab" class="tab-content-panel hidden">
     <div class="panel mt-3" id="doctorDateAvailability">
       <h5 class="mb-1">Date-wise booking number availability</h5>
       <p class="muted">Choose a doctor and date, then set a separate booking number range for Morning or Evening. Patients will only see available numbers within the saved range.</p>
@@ -104,7 +108,7 @@ async function api(url, options={}) {
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
-async function showDashboard(role='admin'){ currentRole=role; $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('doctorsTabButton').classList.toggle('hidden',role!=='admin'); $('usersTabButton').classList.toggle('hidden',role!=='admin');  if(role==='doctor') document.querySelector('#dashboard h4').textContent='My appointment bookings'; else document.querySelector('#dashboard h4').textContent='Hospital management'; await loadDoctors(); await loadBookings(); if(role==='admin'){await loadUsers();populateRangeDoctorSelect();} activateTab('appointmentsTab'); }
+async function showDashboard(role='admin'){ currentRole=role; $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('doctorsTabButton').classList.toggle('hidden',role!=='admin'); $('usersTabButton').classList.toggle('hidden',role!=='admin'); $('availabilityTabButton').classList.toggle('hidden',role!=='admin');  if(role==='doctor') document.querySelector('#dashboard h4').textContent='My appointment bookings'; else document.querySelector('#dashboard h4').textContent='Hospital management'; await loadDoctors(); await loadBookings(); if(role==='admin'){await loadUsers();populateRangeDoctorSelect();} activateTab('appointmentsTab'); }
 function lines(value){ return value.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean); }
 function resetForm(){ $('doctorForm').reset(); $('doctorId').value=''; $('fee').value='Hospital to confirm'; $('specialSessions').value='{}'; $('formTitle').textContent='Add doctor'; $('deleteBtn').disabled=true; $('formError').textContent=''; $('formSuccess').textContent=''; $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=false); }
 function selectDoctor(d){
