@@ -1,4 +1,4 @@
-const CACHE_NAME='santhi-booking-admin-v6';
+const CACHE_NAME='santhi-booking-admin-v7';
 const CORE=['/','/manifest.json','/hospital-logo.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(CORE)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))));self.clients.claim()});

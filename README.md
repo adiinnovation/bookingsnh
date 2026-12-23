@@ -45,3 +45,12 @@
 The initial six doctors are imported into SQLite the first time the app starts. After that, manage doctors in the Admin Dashboard. The public website does not ask patients to log in. Admin changes are shared because every browser reads the same server database.
 
 The current booking flow sends requests to WhatsApp; it does not reserve or lock appointment slots in a central booking ledger.
+
+
+## Appointment booking management
+- Patients can submit appointments without creating an account.
+- Every successful request is stored in SQLite and receives a unique booking number such as `SNH-20261223-00001`.
+- After saving, the patient can open WhatsApp with the booking number and details prefilled for the hospital. The patient must press Send in WhatsApp.
+- Admins can open **/admin → Appointment bookings** to search/filter bookings, see patient and visit details, change status (Pending, Confirmed, Cancelled, Completed), and open a WhatsApp conversation with the patient.
+- The booking status initially remains Pending; it is not an automatically confirmed appointment.
+- For Render, attach a persistent disk and set `DATABASE_PATH=/var/data/santhi_booking.db` so booking records survive redeploys. Back up this database regularly and restrict admin credentials.

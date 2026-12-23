@@ -160,8 +160,9 @@
             <div class="col-12"><div id="availabilityMessage" class="small rounded-3 p-2" style="display:none" role="status" aria-live="polite"></div></div>
             <div class="col-12"><label class="form-label" for="reason" data-i18n="reason">Reason for visit (optional)</label><textarea class="form-control" id="reason" rows="2" placeholder="Briefly describe the reason for appointment" data-i18n-placeholder="reasonPlaceholder"></textarea></div>
           </div>
-          <div class="note mt-3 mb-3" data-i18n="note">By continuing, WhatsApp will open with your request details. Please review and press Send in WhatsApp. This is a request, not a confirmed appointment.</div>
-          <button class="primary-btn" type="submit" data-i18n="send">Send booking request on WhatsApp ↗</button>
+          <div class="note mt-3 mb-3">Your appointment request will first be saved securely in the hospital booking database. A booking number will be generated. You can then share the booking details through WhatsApp.</div>
+          <button class="primary-btn" type="submit">Save booking &amp; share on WhatsApp ↗</button>
+          <div id="bookingSubmitMessage" class="small mt-2" role="status" aria-live="polite"></div>
         </form>
       </div>
     </div>
@@ -480,74 +481,39 @@
     populatePreferredTimes("",true);
     modal.show();
   }
-  document.getElementById("bookingForm").addEventListener("submit",e=>{
+  document.getElementById("bookingForm").addEventListener("submit",async e=>{
     e.preventDefault();
+    const form=e.currentTarget, submitButton=form.querySelector('button[type="submit"]');
     const name=document.getElementById("patientName").value.trim();
     const phone=document.getElementById("patientPhone").value.trim();
     const date=document.getElementById("visitDate").value;
     const preferredTime=document.getElementById("visitTime").value;
-    if(!name || !phone || !date || !preferredTime){
-      document.getElementById("availabilityMessage").style.display="block";
-      document.getElementById("availabilityMessage").className="small rounded-3 p-2 text-danger bg-danger-subtle";
-      document.getElementById("availabilityMessage").textContent=tr("required");
-      return;
-    }
+    const message=document.getElementById("bookingSubmitMessage");
+    message.className="small mt-2 text-danger"; message.textContent="";
+    if(!name || !phone || !date || !preferredTime){message.textContent=tr("required");return;}
     if(selectedDoctorProfile){
       const weekday=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date(date+"T12:00:00").getDay()];
-      const isLeave=(selectedDoctorProfile.leaveDates || []).includes(date);
-      const isBookingComplete=(selectedDoctorProfile.bookingCompleteDates || []).includes(date);
-      const isConsulting=selectedDoctorProfile.days.includes(weekday);
-      const validTimes=getPreferredTimesForDate(date);
-      if(isLeave || isBookingComplete || !isConsulting || !validTimes.includes(preferredTime)){
-        const msg=document.getElementById("availabilityMessage");
-        msg.style.display="block";
-        msg.className="small rounded-3 p-2 text-danger bg-danger-subtle";
-        msg.textContent=isBookingComplete
-          ? tr("bookingComplete")
-          : (isLeave
-          ? tr("leave")
-          : (!isConsulting
-            ? tr("doctorNotConsulting")+" "+tr("selectAnotherDay")
-            : tr("timeUnavailable")));
-        dateInput.value="";
-        populatePreferredTimes("",true);
-        return;
+      const isLeave=(selectedDoctorProfile.leaveDates||[]).includes(date), isComplete=(selectedDoctorProfile.bookingCompleteDates||[]).includes(date);
+      if(isLeave||isComplete||!selectedDoctorProfile.days.includes(weekday)||!getPreferredTimesForDate(date).includes(preferredTime)){
+        message.textContent=isComplete?tr("bookingComplete"):tr("timeUnavailable"); return;
       }
     }
-    const details=[
-      tr("hello"),
-      "",
-      tr("doctor")+": "+document.getElementById("selectedDoctor").value,
-      tr("patient")+": "+name,
-      tr("houseName")+": "+(document.getElementById("houseName").value.trim()||tr("notProvided")),
-      tr("place")+": "+(document.getElementById("patientPlace").value.trim()||tr("notProvided")),
-      tr("district")+": "+(document.getElementById("patientDistrict").value.trim()||tr("notProvided")),
-      tr("patientMobile")+": "+phone,
-      tr("opLabel")+": "+(document.getElementById("opNumber").value.trim()||tr("notProvided")),
-      tr("preferredDate")+": "+date,
-      tr("preferredTime")+": "+translateTime(preferredTime),
-      tr("visitReason")+": "+(document.getElementById("reason").value.trim()||tr("notProvided")),
-      "",
-      tr("confirmRequest")
-    ].join("\n");
-    // Open WhatsApp with the complete booking message before clearing the form.
-    const whatsappUrl = "https://wa.me/918589900277?text=" + encodeURIComponent(details);
-    const whatsappTab = window.open(whatsappUrl, "_blank");
-
-    // Clear the form after handing the request to the browser/WhatsApp.
-    document.getElementById("bookingForm").reset();
-    selectedDoctorProfile = null;
-    document.getElementById("selectedDoctor").value = "";
-    dateInput.value = "";
-    datePicker.hidden = true;
-    dateInput.setAttribute("aria-expanded", "false");
-    document.getElementById("availabilityMessage").style.display = "none";
-    calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    populatePreferredTimes("", true);
-    modal.hide();
-
-    // If the browser blocked a new tab, continue to WhatsApp in this tab.
-    if (!whatsappTab) window.location.href = whatsappUrl;
+    const payload={patientName:name,houseName:document.getElementById("houseName").value.trim(),place:document.getElementById("patientPlace").value.trim(),district:document.getElementById("patientDistrict").value.trim(),phone,opNumber:document.getElementById("opNumber").value.trim(),doctorId:selectedDoctorProfile?.id||null,doctorName:document.getElementById("selectedDoctor").value,visitDate:date,visitTime:preferredTime,reason:document.getElementById("reason").value.trim()};
+    submitButton.disabled=true; submitButton.textContent="Saving booking…";
+    // Reserve a browser tab during the user gesture so popup blockers do not block WhatsApp after the API call.
+    const whatsappTab=window.open("about:blank","_blank");
+    try{
+      const response=await fetch("/api/bookings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const result=await response.json(); if(!response.ok)throw new Error(result.error||"Unable to save booking.");
+      const details=["Santhi Nursing Home – Appointment Booking","Booking number: "+result.booking_no,"Status: "+result.status,"Patient: "+result.patient_name,"House: "+(result.house_name||"Not provided"),"Place: "+(result.place||"Not provided"),"District: "+(result.district||"Not provided"),"Mobile: "+result.phone,"OP number: "+(result.op_number||"Not provided"),"Doctor: "+result.doctor_name,"Date: "+result.visit_date,"OP time: "+result.visit_time,"Reason: "+(result.reason||"Not provided"),"Please confirm the appointment with the hospital."].join("\n");
+      const whatsappUrl="https://wa.me/918589900277?text="+encodeURIComponent(details);
+      message.className="small mt-2 text-success";
+      message.textContent="Booking saved. Your booking number is "+result.booking_no+". ";
+      const shareLink=document.createElement("a"); shareLink.href=whatsappUrl; shareLink.target="_blank"; shareLink.rel="noopener"; shareLink.textContent="Open WhatsApp with booking details"; message.appendChild(shareLink);
+      if(whatsappTab){whatsappTab.location.href=whatsappUrl;}
+      form.reset(); selectedDoctorProfile=null; document.getElementById("selectedDoctor").value=""; dateInput.value=""; datePicker.hidden=true; dateInput.setAttribute("aria-expanded","false"); document.getElementById("availabilityMessage").style.display="none"; calendarMonth=new Date(today.getFullYear(),today.getMonth(),1); populatePreferredTimes("",true); modal.hide();
+    }catch(err){if(whatsappTab)whatsappTab.close();message.textContent=err.message;}
+    finally{submitButton.disabled=false;submitButton.textContent="Save booking & share on WhatsApp ↗";}
   });
   document.getElementById("languageSelect").value="en";
   async function loadDoctors(){

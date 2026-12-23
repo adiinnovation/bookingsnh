@@ -24,6 +24,12 @@
 
   <section id="dashboard" class="hidden">
     <div class="d-flex align-items-center justify-content-between gap-2 mb-3"><div><h4 class="mb-0">Doctor management</h4><div class="muted">Changes are saved to the central database and shown on the public website.</div></div><button id="logoutBtn" class="btn btn-outline-danger btn-sm">Logout</button></div>
+    <div class="panel mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h5 class="mb-0">Appointment bookings</h5><div class="muted">All public booking requests saved in the database.</div></div><button id="refreshBookings" class="btn btn-outline-primary btn-sm">Refresh bookings</button></div>
+      <div class="row g-2 mb-3"><div class="col-md-4"><input id="bookingSearch" class="form-control" placeholder="Search booking no, patient, mobile or doctor"></div><div class="col-md-3"><select id="bookingStatusFilter" class="form-select"><option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Cancelled</option><option>Completed</option></select></div><div class="col-md-3"><input id="bookingDateFilter" type="date" class="form-control"></div></div>
+      <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Booking / Patient</th><th>Doctor &amp; visit</th><th>Mobile</th><th>Status</th><th>Actions</th></tr></thead><tbody id="bookingRows"><tr><td colspan="5" class="text-muted">Loading bookings…</td></tr></tbody></table></div>
+      <div id="bookingCount" class="muted"></div>
+    </div>
     <div class="row g-3">
       <div class="col-lg-4"><div class="panel"><div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0">Doctors</h5><button id="newDoctorBtn" class="btn btn-primary btn-sm">+ Add doctor</button></div><div id="doctorList"></div></div></div>
       <div class="col-lg-8"><div class="panel">
@@ -55,6 +61,7 @@
 <script>
 let csrfToken = "";
 let currentDoctors = [];
+let currentBookings = [];
 const $ = id => document.getElementById(id);
 async function api(url, options={}) {
   const headers = {"Content-Type":"application/json", ...(options.headers||{})};
@@ -64,7 +71,7 @@ async function api(url, options={}) {
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
-function showDashboard(){ $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); loadDoctors(); }
+function showDashboard(){ $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); loadDoctors(); loadBookings(); }
 function lines(value){ return value.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean); }
 function resetForm(){ $('doctorForm').reset(); $('doctorId').value=''; $('fee').value='Hospital to confirm'; $('specialSessions').value='{}'; $('formTitle').textContent='Add doctor'; $('deleteBtn').disabled=true; $('formError').textContent=''; $('formSuccess').textContent=''; $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=false); }
 function selectDoctor(d){
@@ -79,6 +86,24 @@ async function loadDoctors(){
   $('doctorList').querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>selectDoctor(currentDoctors.find(d=>d.id===Number(btn.dataset.edit)))));
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadBookings(){
+  try{currentBookings=await api('/api/admin/bookings');renderBookings();}
+  catch(err){$('bookingRows').innerHTML=`<tr><td colspan="5" class="text-danger">${escapeHtml(err.message)}</td></tr>`;}
+}
+function renderBookings(){
+  const q=$('bookingSearch').value.trim().toLowerCase(), status=$('bookingStatusFilter').value, date=$('bookingDateFilter').value;
+  const rows=currentBookings.filter(b=>(!status||b.status===status)&&(!date||b.visit_date===date)&&(!q||[b.booking_no,b.patient_name,b.phone,b.doctor_name,b.op_number].join(' ').toLowerCase().includes(q)));
+  $('bookingCount').textContent=`Showing ${rows.length} of ${currentBookings.length} bookings`;
+  $('bookingRows').innerHTML=rows.map(b=>`<tr><td><div class="fw-bold">${escapeHtml(b.booking_no)}</div><div>${escapeHtml(b.patient_name)}</div><div class="muted">${escapeHtml([b.house_name,b.place,b.district].filter(Boolean).join(', '))}</div><div class="muted">${escapeHtml(b.created_at)}</div></td><td><div class="fw-semibold">${escapeHtml(b.doctor_name)}</div><div>${escapeHtml(b.visit_date)} · ${escapeHtml(b.visit_time)}</div><div class="muted">OP: ${escapeHtml(b.op_number||'—')}</div></td><td>${escapeHtml(b.phone)}</td><td><select class="form-select form-select-sm booking-status" data-id="${b.id}">${['Pending','Confirmed','Cancelled','Completed'].map(x=>`<option ${x===b.status?'selected':''}>${x}</option>`).join('')}</select></td><td><a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(b.phone.replace(/[^0-9]/g,''))}?text=${encodeURIComponent(`Santhi Nursing Home
+Booking: ${b.booking_no}
+Patient: ${b.patient_name}
+Doctor: ${b.doctor_name}
+Date: ${b.visit_date}
+Time: ${b.visit_time}
+Status: ${b.status}`)}">WhatsApp</a></td></tr>`).join('')||'<tr><td colspan="5" class="text-muted">No bookings found.</td></tr>';
+  $('bookingRows').querySelectorAll('.booking-status').forEach(el=>el.addEventListener('change',async()=>{try{await api(`/api/admin/bookings/${el.dataset.id}`,{method:'PATCH',body:JSON.stringify({status:el.value})});const b=currentBookings.find(x=>x.id===Number(el.dataset.id));if(b)b.status=el.value;}catch(err){alert(err.message);loadBookings();}}));
+}
+$('refreshBookings').addEventListener('click',loadBookings);$('bookingSearch').addEventListener('input',renderBookings);$('bookingStatusFilter').addEventListener('change',renderBookings);$('bookingDateFilter').addEventListener('change',renderBookings);
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='';try{const result=await api('/api/admin/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});csrfToken=result.csrfToken;showDashboard();}catch(err){$('loginError').textContent=err.message;}});
 $('newDoctorBtn').addEventListener('click',resetForm); $('clearBtn').addEventListener('click',resetForm);
 $('doctorForm').addEventListener('submit',async e=>{

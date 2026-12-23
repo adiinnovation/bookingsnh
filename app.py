@@ -38,6 +38,17 @@ def init_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with db() as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS doctors (id INTEGER PRIMARY KEY, data_json TEXT NOT NULL)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_no TEXT UNIQUE,
+            patient_name TEXT NOT NULL,
+            house_name TEXT DEFAULT '', place TEXT DEFAULT '', district TEXT DEFAULT '',
+            phone TEXT NOT NULL, op_number TEXT DEFAULT '',
+            doctor_id INTEGER, doctor_name TEXT NOT NULL,
+            visit_date TEXT NOT NULL, visit_time TEXT NOT NULL, reason TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'Pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""")
         count = conn.execute("SELECT COUNT(*) FROM doctors").fetchone()[0]
         if count == 0:
             seed_path = BASE_DIR / "initial_doctors.json"
@@ -131,6 +142,80 @@ def public_doctors():
     with db() as conn:
         rows = conn.execute("SELECT data_json FROM doctors ORDER BY id").fetchall()
     return jsonify([json.loads(row["data_json"]) for row in rows])
+
+
+def booking_dict(row):
+    return {key: row[key] for key in row.keys()}
+
+
+@app.post("/api/bookings")
+def create_booking():
+    data = request.get_json(silent=True) or {}
+    required = ["patientName", "phone", "visitDate", "visitTime"]
+    if any(not str(data.get(k, "")).strip() for k in required):
+        return jsonify({"error": "Patient name, mobile, date and OP time are required."}), 400
+    name = str(data["patientName"]).strip()[:120]
+    phone = str(data["phone"]).strip()[:25]
+    visit_date = str(data["visitDate"]).strip()
+    visit_time = str(data["visitTime"]).strip()[:80]
+    doctor_id = data.get("doctorId")
+    try:
+        from datetime import date
+        parsed_date = date.fromisoformat(visit_date)
+        if len(phone) < 8 or parsed_date < date.today():
+            raise ValueError()
+        doctor_id = int(doctor_id) if doctor_id not in (None, "", 0, "0") else None
+    except (ValueError, TypeError):
+        return jsonify({"error": "Enter a valid mobile number and a current or future appointment date."}), 400
+    with db() as conn:
+        doctor = None
+        if doctor_id is not None:
+            doctor = conn.execute("SELECT data_json FROM doctors WHERE id=?", (doctor_id,)).fetchone()
+            if not doctor:
+                return jsonify({"error": "Selected doctor is no longer available. Refresh and try again."}), 400
+            doctor_data = json.loads(doctor["data_json"])
+            doctor_name = doctor_data["name"]
+            from datetime import datetime
+            weekday = datetime.strptime(visit_date, "%Y-%m-%d").strftime("%A")
+            if visit_date in doctor_data.get("leaveDates", []) or visit_date in doctor_data.get("bookingCompleteDates", []) or weekday not in doctor_data.get("days", []):
+                return jsonify({"error": "This doctor is not available on the selected date."}), 409
+            sessions = doctor_data.get("specialSessions", {})
+            allowed = sessions.get(visit_date, doctor_data.get("preferredTimes", []))
+            if visit_time not in allowed:
+                return jsonify({"error": "Selected OP time is no longer available."}), 409
+        else:
+            doctor_name = str(data.get("doctorName") or "General Booking")[:120]
+        cur = conn.execute("""INSERT INTO bookings(patient_name,house_name,place,district,phone,op_number,doctor_id,doctor_name,visit_date,visit_time,reason)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (name, str(data.get("houseName", ""))[:120], str(data.get("place", ""))[:120], str(data.get("district", ""))[:120], phone, str(data.get("opNumber", ""))[:40], doctor_id, doctor_name, visit_date, visit_time, str(data.get("reason", ""))[:1000]))
+        booking_id = cur.lastrowid
+        booking_no = f"SNH-{__import__('datetime').date.today():%Y%m%d}-{booking_id:05d}"
+        conn.execute("UPDATE bookings SET booking_no=? WHERE id=?", (booking_no, booking_id))
+        row = conn.execute("SELECT * FROM bookings WHERE id=?", (booking_id,)).fetchone()
+    return jsonify(booking_dict(row)), 201
+
+
+@app.get("/api/admin/bookings")
+@admin_required
+def list_bookings():
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM bookings ORDER BY created_at DESC, id DESC").fetchall()
+    return jsonify([booking_dict(row) for row in rows])
+
+
+@app.patch("/api/admin/bookings/<int:booking_id>")
+@admin_required
+@csrf_required
+def update_booking(booking_id):
+    data = request.get_json(silent=True) or {}
+    status = str(data.get("status", "")).strip()
+    if status not in {"Pending", "Confirmed", "Cancelled", "Completed"}:
+        return jsonify({"error": "Invalid booking status."}), 400
+    with db() as conn:
+        cur = conn.execute("UPDATE bookings SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (status, booking_id))
+        if not cur.rowcount:
+            return jsonify({"error": "Booking not found."}), 404
+        row = conn.execute("SELECT * FROM bookings WHERE id=?", (booking_id,)).fetchone()
+    return jsonify(booking_dict(row))
 
 
 @app.post("/api/admin/login")
