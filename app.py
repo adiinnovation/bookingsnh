@@ -137,6 +137,7 @@ def clean_doctor(payload, doctor_id=None):
         "photo": str(payload.get("photo", "")).strip(),
         "tokenStart": max(1, int(payload.get("tokenStart", 1))),
         "tokenEnd": max(1, int(payload.get("tokenEnd", 50))),
+        "dateTokenRanges": payload.get("dateTokenRanges", {}) if isinstance(payload.get("dateTokenRanges", {}), dict) else {},
     }
 
 
@@ -215,8 +216,11 @@ def create_booking():
                 return jsonify({"error": "Selected OP time is no longer available."}), 409
             try: token_number = int(data.get("tokenNumber"))
             except (TypeError, ValueError): return jsonify({"error": "Please select a booking number."}), 400
-            if not int(doctor_data.get("tokenStart", 1)) <= token_number <= int(doctor_data.get("tokenEnd", 50)):
-                return jsonify({"error": "Invalid booking number for this doctor."}), 409
+            configured_range = doctor_data.get("dateTokenRanges", {}).get(visit_date, {}).get(visit_time)
+            range_start = int(configured_range.get("from", 1)) if configured_range else int(doctor_data.get("tokenStart", 1))
+            range_end = int(configured_range.get("to", 50)) if configured_range else int(doctor_data.get("tokenEnd", 50))
+            if not range_start <= token_number <= range_end:
+                return jsonify({"error": f"Booking number must be between {range_start} and {range_end} for this doctor and session."}), 409
             exists = conn.execute("SELECT 1 FROM bookings WHERE doctor_id=? AND visit_date=? AND visit_time=? AND token_number=? AND status!='Cancelled'", (doctor_id, visit_date, visit_time, token_number)).fetchone()
             if exists: return jsonify({"error": "That booking number has already been taken. Please choose another."}), 409
         else:
@@ -243,7 +247,10 @@ def available_tokens():
         if not row: return jsonify([])
         d=json.loads(row["data_json"])
         used={r[0] for r in conn.execute("SELECT token_number FROM bookings WHERE doctor_id=? AND visit_date=? AND visit_time=? AND status!='Cancelled' AND token_number IS NOT NULL",(doctor_id,visit_date,visit_time)).fetchall()}
-    return jsonify([n for n in range(int(d.get("tokenStart",1)),int(d.get("tokenEnd",50))+1) if n not in used])
+        configured_range = d.get("dateTokenRanges", {}).get(visit_date, {}).get(visit_time)
+        range_start = int(configured_range.get("from", 1)) if configured_range else int(d.get("tokenStart",1))
+        range_end = int(configured_range.get("to", 50)) if configured_range else int(d.get("tokenEnd",50))
+    return jsonify([n for n in range(range_start,range_end+1) if n not in used])
 
 
 @app.get("/api/admin/bookings")
@@ -276,7 +283,10 @@ def edit_booking(booking_id):
             doctor_row=conn.execute("SELECT data_json FROM doctors WHERE id=?",(row["doctor_id"],)).fetchone() if row["doctor_id"] else None
             if not doctor_row: return jsonify({"error":"A doctor must be assigned before setting a booking number."}),400
             doctor_data=json.loads(doctor_row[0])
-            if not int(doctor_data.get("tokenStart",1))<=token<=int(doctor_data.get("tokenEnd",50)): return jsonify({"error":f"Booking number must be between {doctor_data.get('tokenStart',1)} and {doctor_data.get('tokenEnd',50)} for this doctor."}),400
+            configured_range=doctor_data.get("dateTokenRanges",{}).get(row["visit_date"],{}).get(row["visit_time"])
+            range_start=int(configured_range.get("from",1)) if configured_range else int(doctor_data.get("tokenStart",1))
+            range_end=int(configured_range.get("to",50)) if configured_range else int(doctor_data.get("tokenEnd",50))
+            if not range_start<=token<=range_end: return jsonify({"error":f"Booking number must be between {range_start} and {range_end} for this doctor and session."}),400
             changes["token_number"]=token
         if changes:
             sql=", ".join(f"{k}=?" for k in changes)
@@ -417,15 +427,44 @@ def add_doctor():
 @csrf_required
 def update_doctor(doctor_id):
     try:
-        doctor = clean_doctor(request.get_json(force=True), doctor_id)
+        payload = request.get_json(force=True)
         with db() as conn:
-            cur = conn.execute("UPDATE doctors SET data_json=? WHERE id=?",
-                               (json.dumps(doctor, ensure_ascii=False), doctor_id))
-            if cur.rowcount == 0:
+            existing = conn.execute("SELECT data_json FROM doctors WHERE id=?", (doctor_id,)).fetchone()
+            if not existing:
                 return jsonify({"error": "Doctor not found."}), 404
+            old_data = json.loads(existing["data_json"])
+            if "dateTokenRanges" not in payload:
+                payload["dateTokenRanges"] = old_data.get("dateTokenRanges", {})
+            doctor = clean_doctor(payload, doctor_id)
+            conn.execute("UPDATE doctors SET data_json=? WHERE id=?",
+                         (json.dumps(doctor, ensure_ascii=False), doctor_id))
         return jsonify(doctor)
     except (ValueError, TypeError) as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+@app.put("/api/admin/doctors/<int:doctor_id>/token-range")
+@admin_required
+@csrf_required
+def set_doctor_token_range(doctor_id):
+    data=request.get_json(silent=True) or {}
+    visit_date=str(data.get("date", "")).strip()
+    session_name=str(data.get("session", "")).strip()
+    try:
+        from datetime import date
+        date.fromisoformat(visit_date)
+        start=int(data.get("from")); end=int(data.get("to"))
+        if session_name not in {"Morning", "Evening"} or start<1 or end<start or end>10000:
+            raise ValueError()
+    except (ValueError,TypeError):
+        return jsonify({"error":"Select a valid date and Morning/Evening session, and enter a valid booking number range."}),400
+    with db() as conn:
+        row=conn.execute("SELECT data_json FROM doctors WHERE id=?",(doctor_id,)).fetchone()
+        if not row:return jsonify({"error":"Doctor not found."}),404
+        doctor=json.loads(row["data_json"])
+        doctor.setdefault("dateTokenRanges",{}).setdefault(visit_date,{})[session_name]={"from":start,"to":end}
+        conn.execute("UPDATE doctors SET data_json=? WHERE id=?",(json.dumps(doctor,ensure_ascii=False),doctor_id))
+    return jsonify(doctor)
 
 
 @app.delete("/api/admin/doctors/<int:doctor_id>")

@@ -64,3 +64,7 @@ The current booking flow sends requests to WhatsApp; it does not reserve or lock
 - In Doctor management, set **Booking numbers from** and **Booking numbers to** for each doctor. Patients select an available number after choosing that doctor, date and OP time. A number is reserved for that doctor/date/session when the booking is saved. Cancelled bookings release the number.
 - Administrators can view, edit and delete bookings. Doctor profile records can also be edited or deleted.
 - Existing databases are upgraded automatically with the new users and token-number columns; keep a backup before upgrading a live hospital database.
+
+### Date-wise doctor booking number availability
+
+In the Admin dashboard, open **Doctors**. Under the doctor details form, use **Date-wise booking number availability** to select a doctor, visit date, OP session (Morning or Evening), and a From/To booking number range. Save each session separately. The public booking page will then show only unused numbers inside the configured range for that doctor, date, and session. If no date-specific range has been configured, the doctor's general booking number range is used.

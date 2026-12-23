@@ -35,11 +35,6 @@
       <div class="row g-2 mb-3"><div class="col-md-4"><input id="bookingSearch" class="form-control" placeholder="Search booking no, patient, mobile or doctor"></div><div class="col-md-3"><select id="bookingStatusFilter" class="form-select"><option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Cancelled</option><option>Completed</option></select></div><div class="col-md-3"><input id="bookingDateFilter" type="date" class="form-control"></div></div>
       <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Booking / Patient</th><th>Doctor &amp; visit / Token</th><th>Mobile</th><th>Status</th><th>Actions</th></tr></thead><tbody id="bookingRows"><tr><td colspan="5" class="text-muted">Loading bookings…</td></tr></tbody></table></div>
       <div id="bookingCount" class="muted"></div>
-      <div class="border rounded-3 p-3 mt-3" id="dateTokenPanel">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h6 class="mb-0">Date-wise doctor booking number assignment</h6><div class="muted">Select a doctor, visit date and OP session to review or change token numbers. Numbers are unique for each doctor, date and session.</div></div><button type="button" class="btn btn-outline-primary btn-sm" id="loadDateTokens">Load assignments</button></div>
-        <div class="row g-2 mb-3"><div class="col-md-4"><label class="form-label">Doctor</label><select id="tokenDoctorFilter" class="form-select"><option value="">Select doctor</option></select></div><div class="col-md-4"><label class="form-label">Visit date</label><input id="tokenDateFilter" type="date" class="form-control"></div><div class="col-md-4"><label class="form-label">OP session</label><select id="tokenSessionFilter" class="form-select"><option value="">All sessions</option><option>Morning</option><option>Evening</option></select></div></div>
-        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Patient / Booking</th><th>Session</th><th>Current number</th><th>Assign number</th><th>Action</th></tr></thead><tbody id="dateTokenRows"><tr><td colspan="5" class="muted">Choose a doctor and date, then load assignments.</td></tr></tbody></table></div><div id="dateTokenMessage" class="small"></div>
-      </div>
       <div id="passwordPanel" class="mt-3 border rounded-3 p-3"><h6>Change my password</h6><form id="passwordForm" class="row g-2"><div class="col-md-4"><input id="currentPassword" type="password" class="form-control" placeholder="Current password" required></div><div class="col-md-4"><input id="newPassword" type="password" minlength="8" class="form-control" placeholder="New password (8+ chars)" required></div><div class="col-md-4"><button class="btn btn-outline-primary w-100">Update password</button></div></form><div id="passwordMessage" class="muted mt-2"></div></div>
     </div>
     </div>
@@ -74,6 +69,20 @@
         </form>
       </div></div>
     </div>
+    <div class="panel mt-3" id="doctorDateAvailability">
+      <h5 class="mb-1">Date-wise booking number availability</h5>
+      <p class="muted">Choose a doctor and date, then set a separate booking number range for Morning or Evening. Patients will only see available numbers within the saved range.</p>
+      <form id="dateRangeForm" class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label">Doctor</label><select id="rangeDoctor" class="form-select" required><option value="">Select doctor</option></select></div>
+        <div class="col-md-3"><label class="form-label">Visit date</label><input id="rangeDate" type="date" class="form-control" required></div>
+        <div class="col-md-2"><label class="form-label">OP session</label><select id="rangeSession" class="form-select"><option value="Morning">Morning</option><option value="Evening">Evening</option></select></div>
+        <div class="col-md-1"><label class="form-label">From</label><input id="rangeFrom" type="number" min="1" value="1" class="form-control" required></div>
+        <div class="col-md-1"><label class="form-label">To</label><input id="rangeTo" type="number" min="1" value="50" class="form-control" required></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Save availability</button></div>
+      </form>
+      <div id="rangeMessage" class="small mt-2"></div>
+      <div class="mt-3"><h6>Saved date-wise availability</h6><div id="dateRangeList" class="table-responsive"><p class="muted mb-0">Select a doctor to view saved date ranges.</p></div></div>
+    </div>
     </div>
   </section>
 </div>
@@ -83,7 +92,7 @@ let currentRole = "admin";
 let currentDoctors = [];
 let currentBookings = [];
 const $ = id => document.getElementById(id);
-const localToday=new Date();$('tokenDateFilter').value=[localToday.getFullYear(),String(localToday.getMonth()+1).padStart(2,'0'),String(localToday.getDate()).padStart(2,'0')].join('-');
+const localToday=new Date();const todayValue=[localToday.getFullYear(),String(localToday.getMonth()+1).padStart(2,'0'),String(localToday.getDate()).padStart(2,'0')].join('-');if($('rangeDate'))$('rangeDate').value=todayValue;
 async function api(url, options={}) {
   const headers = {"Content-Type":"application/json", ...(options.headers||{})};
   if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -92,7 +101,7 @@ async function api(url, options={}) {
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
-async function showDashboard(role='admin'){ currentRole=role; $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('doctorsTabButton').classList.toggle('hidden',role!=='admin'); $('usersTabButton').classList.toggle('hidden',role!=='admin'); $('dateTokenPanel').classList.toggle('hidden',role!=='admin'); if(role==='doctor') document.querySelector('#dashboard h4').textContent='My appointment bookings'; else document.querySelector('#dashboard h4').textContent='Hospital management'; await loadDoctors(); await loadBookings(); if(role==='admin'){await loadUsers();populateTokenDoctorFilter();} activateTab('appointmentsTab'); }
+async function showDashboard(role='admin'){ currentRole=role; $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('doctorsTabButton').classList.toggle('hidden',role!=='admin'); $('usersTabButton').classList.toggle('hidden',role!=='admin');  if(role==='doctor') document.querySelector('#dashboard h4').textContent='My appointment bookings'; else document.querySelector('#dashboard h4').textContent='Hospital management'; await loadDoctors(); await loadBookings(); if(role==='admin'){await loadUsers();populateRangeDoctorSelect();} activateTab('appointmentsTab'); }
 function lines(value){ return value.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean); }
 function resetForm(){ $('doctorForm').reset(); $('doctorId').value=''; $('fee').value='Hospital to confirm'; $('tokenStart').value=1; $('tokenEnd').value=50; $('specialSessions').value='{}'; $('formTitle').textContent='Add doctor'; $('deleteBtn').disabled=true; $('formError').textContent=''; $('formSuccess').textContent=''; $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=false); }
 function selectDoctor(d){
@@ -105,9 +114,9 @@ async function loadDoctors(){
   currentDoctors=await api('/api/doctors');
   $('doctorList').innerHTML=currentDoctors.map(d=>`<div class="doctor-row d-flex align-items-center gap-2"><img src="${escapeHtml(d.photo||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="flex-grow-1 min-w-0"><div class="fw-bold small">${escapeHtml(d.name)}</div><div class="muted">${escapeHtml(d.specialty)} · ID ${d.id}</div></div><button class="btn btn-outline-primary btn-sm" data-edit="${d.id}">Edit</button></div>`).join('') || '<p class="muted">No doctors added.</p>';
   $('doctorList').querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>selectDoctor(currentDoctors.find(d=>d.id===Number(btn.dataset.edit)))));
-  populateTokenDoctorFilter();
+  populateRangeDoctorSelect();
 }
-function populateTokenDoctorFilter(){const el=$('tokenDoctorFilter');if(!el)return;const old=el.value;el.innerHTML='<option value="">Select doctor</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');if(currentDoctors.some(d=>String(d.id)===old))el.value=old;}
+function populateRangeDoctorSelect(){const el=$('rangeDoctor');if(!el)return;const old=el.value;el.innerHTML='<option value="">Select doctor</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');if(currentDoctors.some(d=>String(d.id)===old))el.value=old;renderDateRanges();}
 function activateTab(id){document.querySelectorAll('.tab-content-panel').forEach(p=>p.classList.toggle('hidden',p.id!==id));document.querySelectorAll('.admin-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));}
 document.querySelectorAll('.admin-tab').forEach(b=>b.addEventListener('click',()=>{if(!b.classList.contains('hidden'))activateTab(b.dataset.tab);}));
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -132,15 +141,23 @@ Status: ${b.status}`)}">WhatsApp</a></td></tr>`).join('')||'<tr><td colspan="5" 
   $('bookingRows').querySelectorAll('.delete-booking').forEach(btn=>btn.addEventListener('click',async()=>{if(!confirm('Permanently delete this booking?'))return;try{await api(`/api/admin/bookings/${btn.dataset.id}`,{method:'DELETE'});loadBookings();}catch(e){alert(e.message);}}));
 }
 $('refreshBookings').addEventListener('click',loadBookings);$('bookingSearch').addEventListener('input',renderBookings);$('bookingStatusFilter').addEventListener('change',renderBookings);$('bookingDateFilter').addEventListener('change',renderBookings);
-async function loadDateTokenAssignments(){
-  const doctorId=$('tokenDoctorFilter').value,date=$('tokenDateFilter').value,sessionName=$('tokenSessionFilter').value;
-  $('dateTokenMessage').textContent='';
-  if(!doctorId||!date){$('dateTokenRows').innerHTML='<tr><td colspan="5" class="text-muted">Please select a doctor and visit date.</td></tr>';return;}
-  const rows=currentBookings.filter(b=>String(b.doctor_id)===doctorId&&b.visit_date===date&&b.status!=='Cancelled'&&(!sessionName||b.visit_time===sessionName));
-  $('dateTokenRows').innerHTML=rows.map(b=>`<tr><td><div class="fw-semibold">${escapeHtml(b.patient_name)}</div><div class="muted">${escapeHtml(b.booking_no)} · ${escapeHtml(b.phone)}</div></td><td>${escapeHtml(b.visit_time)}</td><td><span class="tag">${b.token_number??'Not assigned'}</span></td><td><input class="form-control form-control-sm token-edit-input" type="number" min="1" value="${b.token_number??''}" data-id="${b.id}" style="max-width:110px" aria-label="New booking number"></td><td><button class="btn btn-sm btn-outline-primary save-token" data-id="${b.id}">Save</button></td></tr>`).join('')||'<tr><td colspan="5" class="text-muted">No bookings found for this doctor and date.</td></tr>';
-  $('dateTokenRows').querySelectorAll('.save-token').forEach(btn=>btn.addEventListener('click',async()=>{const input=$('dateTokenRows').querySelector(`.token-edit-input[data-id="${btn.dataset.id}"]`);const value=input.value.trim();if(!value){alert('Enter a booking number.');return;}btn.disabled=true;try{const saved=await api(`/api/admin/bookings/${btn.dataset.id}`,{method:'PUT',body:JSON.stringify({token_number:Number(value)})});const index=currentBookings.findIndex(x=>x.id===saved.id);if(index>=0)currentBookings[index]=saved;loadDateTokenAssignments();renderBookings();$('dateTokenMessage').className='small text-success';$('dateTokenMessage').textContent='Booking number updated successfully.';}catch(err){$('dateTokenMessage').className='small text-danger';$('dateTokenMessage').textContent=err.message;}finally{btn.disabled=false;}}));
+
+function renderDateRanges(){
+  const doctor=currentDoctors.find(d=>String(d.id)===$('rangeDoctor').value);
+  if(!doctor){$('dateRangeList').innerHTML='<p class="muted mb-0">Select a doctor to view saved date ranges.</p>';return;}
+  const schedules=doctor.dateTokenRanges||{};const entries=[];
+  Object.keys(schedules).sort().forEach(date=>['Morning','Evening'].forEach(sessionName=>{const r=schedules[date]?.[sessionName];if(r)entries.push({date,sessionName,from:r.from,to:r.to});}));
+  $('dateRangeList').innerHTML=entries.length?`<table class="table table-sm align-middle"><thead><tr><th>Date</th><th>Session</th><th>Booking numbers</th></tr></thead><tbody>${entries.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(x.sessionName)}</td><td>${x.from} to ${x.to}</td></tr>`).join('')}</tbody></table>`:'<p class="muted mb-0">No date-wise ranges saved for this doctor.</p>';
 }
-$('loadDateTokens').addEventListener('click',loadDateTokenAssignments);$('tokenDoctorFilter').addEventListener('change',loadDateTokenAssignments);$('tokenDateFilter').addEventListener('change',loadDateTokenAssignments);$('tokenSessionFilter').addEventListener('change',loadDateTokenAssignments);
+$('rangeDoctor').addEventListener('change',renderDateRanges);
+$('dateRangeForm').addEventListener('submit',async e=>{
+  e.preventDefault();const doctorId=$('rangeDoctor').value,date=$('rangeDate').value,sessionName=$('rangeSession').value,from=Number($('rangeFrom').value),to=Number($('rangeTo').value);
+  $('rangeMessage').className='small mt-2';$('rangeMessage').textContent='';
+  if(!doctorId){$('rangeMessage').classList.add('text-danger');$('rangeMessage').textContent='Please select a doctor.';return;}
+  if(!date||!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from){$('rangeMessage').classList.add('text-danger');$('rangeMessage').textContent='Enter a valid date and number range. The To number must be greater than or equal to From.';return;}
+  try{const saved=await api(`/api/admin/doctors/${doctorId}/token-range`,{method:'PUT',body:JSON.stringify({date,session:sessionName,from,to})});const i=currentDoctors.findIndex(d=>d.id===saved.id);if(i>=0)currentDoctors[i]=saved;renderDateRanges();$('rangeMessage').classList.add('text-success');$('rangeMessage').textContent=`${sessionName} booking numbers ${from}–${to} saved for ${date}.`;}
+  catch(err){$('rangeMessage').classList.add('text-danger');$('rangeMessage').textContent=err.message;}
+});
 
 async function loadUsers(){try{const users=await api('/api/admin/users');$('newUserDoctor').innerHTML='<option value="">Select doctor</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');$('userRows').innerHTML=users.map(u=>`<div class="d-flex align-items-center justify-content-between border rounded p-2 mb-1"><span><b>${escapeHtml(u.username)}</b> · ${u.role}${u.doctor_id?` · Doctor ID ${u.doctor_id}`:''}</span><div class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" data-user-edit="${u.id}">Edit</button><button class="btn btn-sm btn-outline-danger" data-user-delete="${u.id}">Delete</button></div></div>`).join('');$('userRows').querySelectorAll('[data-user-edit]').forEach(b=>b.onclick=async()=>{const u=users.find(x=>x.id===Number(b.dataset.userEdit));const username=prompt('Username',u.username);if(username===null)return;const role=prompt('Role: admin or doctor',u.role);if(role===null)return;const doctorId=role==='doctor'?prompt('Doctor ID',u.doctor_id||''):'';if(doctorId===null)return;const password=prompt('New password (leave blank to keep current)')||'';try{await api('/api/admin/users/'+u.id,{method:'PUT',body:JSON.stringify({username,role,doctor_id:doctorId,password})});loadUsers();}catch(e){alert(e.message);}});
   $('userRows').querySelectorAll('[data-user-delete]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this user?')){try{await api('/api/admin/users/'+b.dataset.userDelete,{method:'DELETE'});loadUsers();}catch(e){alert(e.message);}}});}catch(e){$('userMessage').textContent=e.message;}}
