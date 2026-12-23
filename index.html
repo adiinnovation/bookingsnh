@@ -124,7 +124,7 @@
 
   <!--<div class="trust-strip">
     <div class="trust-icon">✓</div>
-    <div><strong>Easy appointment requests</strong><span>Your request is sent to our booking team through WhatsApp. Confirmation will be shared separately.</span></div>
+    <div><strong>Easy appointment requests</strong><span>Your appointment request is saved directly in the hospital booking database.</span></div>
   </div>-->
 <div class="px-4 pt-4 text-center"><div class="note"><strong data-i18n="phoneLine">Phone: 0487-0542280, 2541098, 2540280, Mobile: 8606252280, 9447463280</strong> </div></div>
 
@@ -161,8 +161,8 @@
             <div class="col-12"><div id="availabilityMessage" class="small rounded-3 p-2" style="display:none" role="status" aria-live="polite"></div></div>
             <div class="col-12"><label class="form-label" for="reason" data-i18n="reason">Reason for visit (optional)</label><textarea class="form-control" id="reason" rows="2" placeholder="Briefly describe the reason for appointment" data-i18n-placeholder="reasonPlaceholder"></textarea></div>
           </div>
-          <div class="note mt-3 mb-3">Your appointment request will first be saved securely in the hospital booking database. A booking number will be generated. You can then share the booking details through WhatsApp.</div>
-          <button class="primary-btn" type="submit">Save booking &amp; share on WhatsApp ↗</button>
+          <div class="note mt-3 mb-3">Your appointment is saved directly in the hospital booking database. A booking number will be generated automatically. No WhatsApp action is required.</div>
+          <button class="primary-btn" type="submit">Confirm booking</button>
           <div id="bookingSubmitMessage" class="small mt-2" role="status" aria-live="polite"></div>
         </form>
       </div>
@@ -199,9 +199,9 @@
       phonePlaceholder:"മൊബൈൽ നമ്പർ നൽകുക", opPlaceholder:"രജിസ്റ്റർ ചെയ്തിട്ടുണ്ടെങ്കിൽ OP നമ്പർ നൽകുക",
       date:"ആവശ്യമായ തീയതി *", chooseDate:"തീയതി തിരഞ്ഞെടുക്കുക", time:"ആവശ്യമായ സമയം",
       selectTime:"സമയം തിരഞ്ഞെടുക്കുക", reason:"സന്ദർശനത്തിനുള്ള കാരണം (നിർബന്ധമില്ല)",
-      note:"തുടരുമ്പോൾ നിങ്ങളുടെ അഭ്യർത്ഥനാ വിവരങ്ങളോടെ WhatsApp തുറക്കും. വിവരങ്ങൾ പരിശോധിച്ച് WhatsApp-ൽ Send അമർത്തുക. ഇത് അഭ്യർത്ഥന മാത്രമാണ്; സ്ഥിരീകരിച്ച അപ്പോയിന്റ്മെന്റ് അല്ല.",
+      note:"നിങ്ങളുടെ അപ്പോയിന്റ്മെന്റ് നേരിട്ട് ആശുപത്രിയുടെ ഡാറ്റാബേസിൽ സേവ് ചെയ്യും. ബുക്കിംഗ് നമ്പർ സ്വയം ലഭിക്കും. WhatsApp തുറക്കേണ്ടതില്ല.",
       opLabel:"OP നമ്പർ (നിർബന്ധമില്ല)", reasonPlaceholder:"അപ്പോയിന്റ്മെന്റിന്റെ കാരണം ചുരുക്കത്തിൽ എഴുതുക", home:"ഹോം", doctors:"ഡോക്ടർമാർ", generalBooking:"പൊതു ബുക്കിംഗ്", contact:"ബന്ധപ്പെടുക",
-      send:"WhatsApp വഴി ബുക്കിംഗ് അഭ്യർത്ഥിക്കുക ↗", morning:"രാവിലെ", evening:"വൈകുന്നേരം",
+      send:"ബുക്കിംഗ് സ്ഥിരീകരിക്കുക", morning:"രാവിലെ", evening:"വൈകുന്നേരം",
       any:"ലഭ്യമായ ഏത് സമയവും", department:"വിഭാഗം തിരഞ്ഞെടുക്കുക", bottomNav:"പ്രധാന നാവിഗേഷൻ", calendar:"അപ്പോയിന്റ്മെന്റ് തീയതി തിരഞ്ഞെടുക്കുക", phoneLine:"ഫോൺ: 0487-0542280, 2541098, 2540280, മൊബൈൽ: 8606252280, 9447463280", weekdays:["ഞായർ","തിങ്കൾ","ചൊവ്വ","ബുധൻ","വ്യാഴം","വെള്ളി","ശനി"],
       months:["ജനുവരി","ഫെബ്രുവരി","മാർച്ച്","ഏപ്രിൽ","മേയ്","ജൂൺ","ജൂലൈ","ഓഗസ്റ്റ്","സെപ്റ്റംബർ","ഒക്ടോബർ","നവംബർ","ഡിസംബർ"],
       leave:"ഡോക്ടർ അവധിയിലാണ്. മറ്റൊരു തീയതി തിരഞ്ഞെടുക്കുക.", unavailable:"ഈ തീയതിയിൽ ഡോക്ടർ പരിശോധന നടത്തില്ല. മറ്റൊരു തീയതി തിരഞ്ഞെടുക്കുക.",
@@ -224,7 +224,7 @@
     },
     en: {
       hospital:"Santhi Nursing Home", heroTitle:"Find the doctor<br>for your health.",
-      heroDesc:"Choose a specialist and send your appointment request in just a few steps.",
+      heroDesc:"Choose a specialist and book your appointment in just a few steps.",
       searchPlaceholder:"Search doctor, speciality or degree...", specialities:"Explore Specialities",
       chooseDepartment:"Choose a department to get started", availableDoctors:"Available Doctors",
       all:"All doctors", general:"General", pediatrics:"Pediatricics", gyn:"Gynaecology",
@@ -237,8 +237,8 @@
       mobile:"Mobile number *", op:"OP number", optional:"(optional)", namePlaceholder:"Enter patient name",
       phonePlaceholder:"Your contact number", opPlaceholder:"Enter OP number if already registered",
       date:"Preferred date *", chooseDate:"Choose date", time:"Preferred time", selectTime:"Select preferred time",
-      reason:"Reason for visit (optional)", opLabel:"OP number (optional)", reasonPlaceholder:"Briefly describe the reason for appointment", home:"Home", doctors:"Doctors", generalBooking:"General Booking", contact:"Contact", note:"By continuing, WhatsApp will open with your request details. Please review and press Send in WhatsApp. This is a request, not a confirmed appointment.",
-      send:"Send booking request on WhatsApp ↗", morning:"Morning", evening:"Evening", any:"Any available time",
+      reason:"Reason for visit (optional)", opLabel:"OP number (optional)", reasonPlaceholder:"Briefly describe the reason for appointment", home:"Home", doctors:"Doctors", generalBooking:"General Booking", contact:"Contact", note:"Your appointment is saved directly in the hospital booking database. A booking number is generated automatically. WhatsApp will not open.",
+      send:"Confirm booking", morning:"Morning", evening:"Evening", any:"Any available time",
       department:"Select department", bottomNav:"Bottom navigation", calendar:"Choose appointment date", phoneLine:"Phone: 0487-0542280, 2541098, 2540280, Mobile: 8606252280, 9447463280",
       weekdays:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],
       months:["January","February","March","April","May","June","July","August","September","October","November","December"],
@@ -510,20 +510,15 @@
     }
     const payload={patientName:name,houseName:document.getElementById("houseName").value.trim(),place:document.getElementById("patientPlace").value.trim(),district:document.getElementById("patientDistrict").value.trim(),phone,opNumber:document.getElementById("opNumber").value.trim(),doctorId:selectedDoctorProfile?.id||null,doctorName:document.getElementById("selectedDoctor").value,visitDate:date,visitTime:preferredTime,tokenNumber:document.getElementById("tokenNumber").value,reason:document.getElementById("reason").value.trim()};
     submitButton.disabled=true; submitButton.textContent="Saving booking…";
-    // Reserve a browser tab during the user gesture so popup blockers do not block WhatsApp after the API call.
-    const whatsappTab=window.open("about:blank","_blank");
     try{
       const response=await fetch("/api/bookings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const result=await response.json(); if(!response.ok)throw new Error(result.error||"Unable to save booking.");
-      const details=["Santhi Nursing Home – Appointment Booking","Booking number: "+result.booking_no,"Status: "+result.status,"Patient: "+result.patient_name,"House: "+(result.house_name||"Not provided"),"Place: "+(result.place||"Not provided"),"District: "+(result.district||"Not provided"),"Mobile: "+result.phone,"OP number: "+(result.op_number||"Not provided"),"Doctor: "+result.doctor_name,"Date: "+result.visit_date,"OP time: "+result.visit_time,"Reason: "+(result.reason||"Not provided"),"Please confirm the appointment with the hospital."].join("\n");
-      const whatsappUrl="https://wa.me/918589900277?text="+encodeURIComponent(details);
-      message.className="small mt-2 text-success";
-      message.textContent="Booking saved. Your booking number is "+result.booking_no+". ";
-      const shareLink=document.createElement("a"); shareLink.href=whatsappUrl; shareLink.target="_blank"; shareLink.rel="noopener"; shareLink.textContent="Open WhatsApp with booking details"; message.appendChild(shareLink);
-      if(whatsappTab){whatsappTab.location.href=whatsappUrl;}
+      message.className="small mt-2 text-success fw-semibold";
+      message.textContent="Appointment saved successfully. Your booking number is "+result.booking_no+". Status: "+result.status+". The hospital team can now view it in the admin dashboard.";
       form.reset(); document.getElementById("tokenNumber").innerHTML='<option value="">Select date, time and doctor first</option>'; selectedDoctorProfile=null; document.getElementById("selectedDoctor").value=""; dateInput.value=""; datePicker.hidden=true; dateInput.setAttribute("aria-expanded","false"); document.getElementById("availabilityMessage").style.display="none"; calendarMonth=new Date(today.getFullYear(),today.getMonth(),1); populatePreferredTimes("",true); modal.hide();
-    }catch(err){if(whatsappTab)whatsappTab.close();message.textContent=err.message;}
-    finally{submitButton.disabled=false;submitButton.textContent="Save booking & share on WhatsApp ↗";}
+      alert("Appointment saved successfully!\nYour booking number: "+result.booking_no+"\nStatus: "+result.status);
+    }catch(err){message.className="small mt-2 text-danger";message.textContent=err.message;}
+    finally{submitButton.disabled=false;submitButton.textContent="Confirm booking";}
   });
   document.getElementById("languageSelect").value="en";
   async function loadDoctors(){

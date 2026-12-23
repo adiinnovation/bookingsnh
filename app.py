@@ -222,8 +222,11 @@ def create_booking():
         else:
             doctor_name = str(data.get("doctorName") or "General Booking")[:120]
             token_number = None
-        cur = conn.execute("""INSERT INTO bookings(patient_name,house_name,place,district,phone,op_number,doctor_id,doctor_name,visit_date,visit_time,token_number,reason)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (name, str(data.get("houseName", ""))[:120], str(data.get("place", ""))[:120], str(data.get("district", ""))[:120], phone, str(data.get("opNumber", ""))[:40], doctor_id, doctor_name, visit_date, visit_time, token_number, str(data.get("reason", ""))[:1000]))
+        try:
+            cur = conn.execute("""INSERT INTO bookings(patient_name,house_name,place,district,phone,op_number,doctor_id,doctor_name,visit_date,visit_time,token_number,reason)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (name, str(data.get("houseName", ""))[:120], str(data.get("place", ""))[:120], str(data.get("district", ""))[:120], phone, str(data.get("opNumber", ""))[:40], doctor_id, doctor_name, visit_date, visit_time, token_number, str(data.get("reason", ""))[:1000]))
+        except sqlite3.IntegrityError:
+            return jsonify({"error": "That booking number was just reserved by another patient. Please select another available number."}), 409
         booking_id = cur.lastrowid
         booking_no = f"SNH-{__import__('datetime').date.today():%Y%m%d}-{booking_id:05d}"
         conn.execute("UPDATE bookings SET booking_no=? WHERE id=?", (booking_no, booking_id))
