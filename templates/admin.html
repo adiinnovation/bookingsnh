@@ -54,7 +54,7 @@
             <div class="col-md-6"><label class="form-label">Specialty / department *</label><input id="specialty" class="form-control" list="specialtyOptions" required><datalist id="specialtyOptions"><option>General Medicine</option><option>Pediatricics</option><option>Gynaecology</option><option>Dental</option><option>Casualty RMO</option><option>Gastro</option></datalist></div>
             <div class="col-md-3"><label class="form-label">Experience</label><input id="experience" class="form-control" placeholder="10+ years"></div>
             <div class="col-md-3"><label class="form-label">Consultation fee</label><input id="fee" class="form-control" value="Hospital to confirm"></div>
-            <div class="col-md-3"><label class="form-label">Booking numbers from</label><input id="tokenStart" type="number" min="1" value="1" class="form-control"></div><div class="col-md-3"><label class="form-label">Booking numbers to</label><input id="tokenEnd" type="number" min="1" value="50" class="form-control"></div>
+            
             <div class="col-12"><label class="form-label">Doctor photo URL</label><input id="photo" type="url" class="form-control" placeholder="https://..."></div>
             <div class="col-12"><label class="form-label d-block">Consulting weekdays</label><div class="days" id="daysGroup">
               <label><input type="checkbox" value="Monday"> Mon</label><label><input type="checkbox" value="Tuesday"> Tue</label><label><input type="checkbox" value="Wednesday"> Wed</label><label><input type="checkbox" value="Thursday"> Thu</label><label><input type="checkbox" value="Friday"> Fri</label><label><input type="checkbox" value="Saturday"> Sat</label><label><input type="checkbox" value="Sunday"> Sun</label>
@@ -81,7 +81,10 @@
         <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Save availability</button></div>
       </form>
       <div id="rangeMessage" class="small mt-2"></div>
-      <div class="mt-3"><h6>Saved date-wise availability</h6><div id="dateRangeList" class="table-responsive"><p class="muted mb-0">Select a doctor to view saved date ranges.</p></div></div>
+      <div class="mt-3"><h6>All scheduled booking availability</h6>
+        <div class="row g-2 mb-2"><div class="col-md-3"><label class="form-label">Filter doctor</label><select id="scheduleDoctorFilter" class="form-select"><option value="">All doctors</option></select></div><div class="col-md-3"><label class="form-label">Date from</label><input id="scheduleDateFrom" type="date" class="form-control"></div><div class="col-md-3"><label class="form-label">Date to</label><input id="scheduleDateTo" type="date" class="form-control"></div><div class="col-md-3 d-flex align-items-end"><button type="button" id="clearScheduleFilters" class="btn btn-outline-secondary w-100">Clear filters</button></div></div>
+        <div id="dateRangeList" class="table-responsive"><p class="muted mb-0">No date-wise availability saved yet.</p></div>
+      </div>
     </div>
     </div>
   </section>
@@ -103,9 +106,9 @@ async function api(url, options={}) {
 }
 async function showDashboard(role='admin'){ currentRole=role; $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('doctorsTabButton').classList.toggle('hidden',role!=='admin'); $('usersTabButton').classList.toggle('hidden',role!=='admin');  if(role==='doctor') document.querySelector('#dashboard h4').textContent='My appointment bookings'; else document.querySelector('#dashboard h4').textContent='Hospital management'; await loadDoctors(); await loadBookings(); if(role==='admin'){await loadUsers();populateRangeDoctorSelect();} activateTab('appointmentsTab'); }
 function lines(value){ return value.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean); }
-function resetForm(){ $('doctorForm').reset(); $('doctorId').value=''; $('fee').value='Hospital to confirm'; $('tokenStart').value=1; $('tokenEnd').value=50; $('specialSessions').value='{}'; $('formTitle').textContent='Add doctor'; $('deleteBtn').disabled=true; $('formError').textContent=''; $('formSuccess').textContent=''; $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=false); }
+function resetForm(){ $('doctorForm').reset(); $('doctorId').value=''; $('fee').value='Hospital to confirm'; $('specialSessions').value='{}'; $('formTitle').textContent='Add doctor'; $('deleteBtn').disabled=true; $('formError').textContent=''; $('formSuccess').textContent=''; $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=false); }
 function selectDoctor(d){
-  $('doctorId').value=d.id; $('doctorName').value=d.name||''; $('degree').value=d.degree||''; $('specialty').value=d.specialty||''; $('experience').value=d.experience||''; $('fee').value=d.fee||''; $('tokenStart').value=d.tokenStart||1; $('tokenEnd').value=d.tokenEnd||50; $('photo').value=d.photo||'';
+  $('doctorId').value=d.id; $('doctorName').value=d.name||''; $('degree').value=d.degree||''; $('specialty').value=d.specialty||''; $('experience').value=d.experience||''; $('fee').value=d.fee||''; $('photo').value=d.photo||'';
   $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=(d.days||[]).includes(x.value));
   $('preferredTimes').value=(d.preferredTimes||[]).join('\n'); $('leaveDates').value=(d.leaveDates||[]).join('\n'); $('bookingCompleteDates').value=(d.bookingCompleteDates||[]).join('\n'); $('specialSessions').value=JSON.stringify(d.specialSessions||{},null,2);
   $('formTitle').textContent='Edit doctor #'+d.id; $('deleteBtn').disabled=false; $('formError').textContent=''; $('formSuccess').textContent=''; window.scrollTo({top:0,behavior:'smooth'});
@@ -116,7 +119,13 @@ async function loadDoctors(){
   $('doctorList').querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>selectDoctor(currentDoctors.find(d=>d.id===Number(btn.dataset.edit)))));
   populateRangeDoctorSelect();
 }
-function populateRangeDoctorSelect(){const el=$('rangeDoctor');if(!el)return;const old=el.value;el.innerHTML='<option value="">Select doctor</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');if(currentDoctors.some(d=>String(d.id)===old))el.value=old;renderDateRanges();}
+function populateRangeDoctorSelect(){
+  const el=$('rangeDoctor'), filter=$('scheduleDoctorFilter');
+  if(el){const old=el.value;el.innerHTML='<option value="">Select doctor</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');if(currentDoctors.some(d=>String(d.id)===old))el.value=old;}
+  if(filter){const old=filter.value;filter.innerHTML='<option value="">All doctors</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');if(currentDoctors.some(d=>String(d.id)===old))filter.value=old;}
+  const userDoctor=$('newUserDoctor');if(userDoctor){const old=userDoctor.value;userDoctor.innerHTML='<option value="">Select doctor</option>'+currentDoctors.map(d=>`<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');if(currentDoctors.some(d=>String(d.id)===old))userDoctor.value=old;}
+  renderDateRanges();
+}
 function activateTab(id){document.querySelectorAll('.tab-content-panel').forEach(p=>p.classList.toggle('hidden',p.id!==id));document.querySelectorAll('.admin-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));}
 document.querySelectorAll('.admin-tab').forEach(b=>b.addEventListener('click',()=>{if(!b.classList.contains('hidden'))activateTab(b.dataset.tab);}));
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -143,13 +152,17 @@ Status: ${b.status}`)}">WhatsApp</a></td></tr>`).join('')||'<tr><td colspan="5" 
 $('refreshBookings').addEventListener('click',loadBookings);$('bookingSearch').addEventListener('input',renderBookings);$('bookingStatusFilter').addEventListener('change',renderBookings);$('bookingDateFilter').addEventListener('change',renderBookings);
 
 function renderDateRanges(){
-  const doctor=currentDoctors.find(d=>String(d.id)===$('rangeDoctor').value);
-  if(!doctor){$('dateRangeList').innerHTML='<p class="muted mb-0">Select a doctor to view saved date ranges.</p>';return;}
-  const schedules=doctor.dateTokenRanges||{};const entries=[];
-  Object.keys(schedules).sort().forEach(date=>['Morning','Evening'].forEach(sessionName=>{const r=schedules[date]?.[sessionName];if(r)entries.push({date,sessionName,from:r.from,to:r.to});}));
-  $('dateRangeList').innerHTML=entries.length?`<table class="table table-sm align-middle"><thead><tr><th>Date</th><th>Session</th><th>Booking numbers</th></tr></thead><tbody>${entries.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(x.sessionName)}</td><td>${x.from} to ${x.to}</td></tr>`).join('')}</tbody></table>`:'<p class="muted mb-0">No date-wise ranges saved for this doctor.</p>';
+  const doctorFilter=$('scheduleDoctorFilter')?.value||'',fromDate=$('scheduleDateFrom')?.value||'',toDate=$('scheduleDateTo')?.value||'';
+  const entries=[];
+  currentDoctors.forEach(doctor=>{if(doctorFilter&&String(doctor.id)!==doctorFilter)return;const schedules=doctor.dateTokenRanges||{};Object.keys(schedules).forEach(date=>{if(fromDate&&date<fromDate)return;if(toDate&&date>toDate)return;['Morning','Evening'].forEach(sessionName=>{const r=schedules[date]?.[sessionName];if(r)entries.push({doctorId:doctor.id,doctorName:doctor.name,date,sessionName,from:r.from,to:r.to});});});});
+  entries.sort((a,b)=>a.date.localeCompare(b.date)||a.doctorName.localeCompare(b.doctorName)||a.sessionName.localeCompare(b.sessionName));
+  $('dateRangeList').innerHTML=entries.length?`<table class="table table-sm table-hover align-middle"><thead><tr><th>Doctor</th><th>Date</th><th>Session</th><th>Booking numbers</th><th>Actions</th></tr></thead><tbody>${entries.map(x=>`<tr><td>${escapeHtml(x.doctorName)}</td><td>${escapeHtml(x.date)}</td><td>${escapeHtml(x.sessionName)}</td><td>${x.from} to ${x.to}</td><td><button class="btn btn-outline-primary btn-sm me-1" data-schedule-edit="${x.doctorId}|${x.date}|${x.sessionName}">Edit</button><button class="btn btn-outline-danger btn-sm" data-schedule-delete="${x.doctorId}|${x.date}|${x.sessionName}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted mb-0">No schedules match the selected filters.</p>';
+  $('dateRangeList').querySelectorAll('[data-schedule-edit]').forEach(btn=>btn.onclick=()=>{const [doctorId,date,session]=btn.dataset.scheduleEdit.split('|');const d=currentDoctors.find(x=>String(x.id)===doctorId);const r=d?.dateTokenRanges?.[date]?.[session];if(!r)return;$('rangeDoctor').value=doctorId;$('rangeDate').value=date;$('rangeSession').value=session;$('rangeFrom').value=r.from;$('rangeTo').value=r.to;$('rangeMessage').className='small mt-2 text-info';$('rangeMessage').textContent='Edit the range and click Save availability.';});
+  $('dateRangeList').querySelectorAll('[data-schedule-delete]').forEach(btn=>btn.onclick=async()=>{const [doctorId,date,session]=btn.dataset.scheduleDelete.split('|');if(!confirm(`Delete ${session} availability for ${date}?`))return;try{const saved=await api(`/api/admin/doctors/${doctorId}/token-range`,{method:'DELETE',body:JSON.stringify({date,session})});const i=currentDoctors.findIndex(d=>d.id===saved.id);if(i>=0)currentDoctors[i]=saved;renderDateRanges();$('rangeMessage').className='small mt-2 text-success';$('rangeMessage').textContent='Availability deleted.';}catch(err){alert(err.message);}});
 }
 $('rangeDoctor').addEventListener('change',renderDateRanges);
+['scheduleDoctorFilter','scheduleDateFrom','scheduleDateTo'].forEach(id=>$(id).addEventListener('change',renderDateRanges));
+$('clearScheduleFilters').addEventListener('click',()=>{$('scheduleDoctorFilter').value='';$('scheduleDateFrom').value='';$('scheduleDateTo').value='';renderDateRanges();});
 $('dateRangeForm').addEventListener('submit',async e=>{
   e.preventDefault();const doctorId=$('rangeDoctor').value,date=$('rangeDate').value,sessionName=$('rangeSession').value,from=Number($('rangeFrom').value),to=Number($('rangeTo').value);
   $('rangeMessage').className='small mt-2';$('rangeMessage').textContent='';
@@ -169,7 +182,7 @@ $('newDoctorBtn').addEventListener('click',resetForm); $('clearBtn').addEventLis
 $('doctorForm').addEventListener('submit',async e=>{
   e.preventDefault();$('formError').textContent='';$('formSuccess').textContent='';
   let specialSessions;try{specialSessions=JSON.parse($('specialSessions').value||'{}');if(!specialSessions||Array.isArray(specialSessions)||typeof specialSessions!=='object')throw new Error();}catch(_){$('formError').textContent='Special sessions must be valid JSON, for example {"2026-12-30":["Morning"]}.';return;}
-  const payload={name:$('doctorName').value.trim(),degree:$('degree').value.trim(),specialty:$('specialty').value.trim(),experience:$('experience').value.trim(),fee:$('fee').value.trim(),tokenStart:Number($('tokenStart').value),tokenEnd:Number($('tokenEnd').value),photo:$('photo').value.trim(),days:[...$('daysGroup').querySelectorAll('input:checked')].map(x=>x.value),preferredTimes:lines($('preferredTimes').value),leaveDates:lines($('leaveDates').value),bookingCompleteDates:lines($('bookingCompleteDates').value),specialSessions};
+  const payload={name:$('doctorName').value.trim(),degree:$('degree').value.trim(),specialty:$('specialty').value.trim(),experience:$('experience').value.trim(),fee:$('fee').value.trim(),photo:$('photo').value.trim(),days:[...$('daysGroup').querySelectorAll('input:checked')].map(x=>x.value),preferredTimes:lines($('preferredTimes').value),leaveDates:lines($('leaveDates').value),bookingCompleteDates:lines($('bookingCompleteDates').value),specialSessions};
   const id=$('doctorId').value;
   try{const saved=await api(id?`/api/admin/doctors/${id}`:'/api/admin/doctors',{method:id?'PUT':'POST',body:JSON.stringify(payload)});$('formSuccess').textContent=`${saved.name} saved successfully.`;await loadDoctors();selectDoctor(saved);}catch(err){$('formError').textContent=err.message;}
 });
