@@ -38,6 +38,11 @@ def init_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with db() as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS doctors (id INTEGER PRIMARY KEY, data_json TEXT NOT NULL)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','doctor')),
+            doctor_id INTEGER, active INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )""")
         conn.execute("""CREATE TABLE IF NOT EXISTS bookings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             booking_no TEXT UNIQUE,
@@ -49,6 +54,14 @@ def init_db():
             status TEXT NOT NULL DEFAULT 'Pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )""")
+        # Create the first administrator from environment variables on first startup.
+        if not conn.execute("SELECT 1 FROM users WHERE username=?", (ADMIN_USERNAME,)).fetchone():
+            conn.execute("INSERT INTO users(username,password_hash,role) VALUES(?,?, 'admin')",
+                         (ADMIN_USERNAME, generate_password_hash(ADMIN_PASSWORD)))
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()}
+        if "token_number" not in cols:
+            conn.execute("ALTER TABLE bookings ADD COLUMN token_number INTEGER")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_doctor_token_per_session ON bookings(doctor_id,visit_date,visit_time,token_number) WHERE token_number IS NOT NULL AND status != 'Cancelled'")
         count = conn.execute("SELECT COUNT(*) FROM doctors").fetchone()[0]
         if count == 0:
             seed_path = BASE_DIR / "initial_doctors.json"
@@ -59,13 +72,28 @@ def init_db():
                                  (int(doctor["id"]), json.dumps(doctor, ensure_ascii=False)))
 
 
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            return jsonify({"error": "Please log in."}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
+
 def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if not session.get("admin_logged_in"):
-            return jsonify({"error": "Admin login required"}), 401
+        if session.get("role") != "admin":
+            return jsonify({"error": "Administrator access required."}), 403
         return fn(*args, **kwargs)
     return wrapper
+
+
+def doctor_scope(rows):
+    if session.get("role") == "doctor":
+        return [r for r in rows if r.get("doctor_id") == session.get("doctor_id")]
+    return rows
 
 
 def csrf_required(fn):
@@ -107,6 +135,8 @@ def clean_doctor(payload, doctor_id=None):
         "preferredTimes": preferred,
         "specialSessions": special,
         "photo": str(payload.get("photo", "")).strip(),
+        "tokenStart": max(1, int(payload.get("tokenStart", 1))),
+        "tokenEnd": max(1, int(payload.get("tokenEnd", 50))),
     }
 
 
@@ -183,10 +213,17 @@ def create_booking():
             allowed = sessions.get(visit_date, doctor_data.get("preferredTimes", []))
             if visit_time not in allowed:
                 return jsonify({"error": "Selected OP time is no longer available."}), 409
+            try: token_number = int(data.get("tokenNumber"))
+            except (TypeError, ValueError): return jsonify({"error": "Please select a booking number."}), 400
+            if not int(doctor_data.get("tokenStart", 1)) <= token_number <= int(doctor_data.get("tokenEnd", 50)):
+                return jsonify({"error": "Invalid booking number for this doctor."}), 409
+            exists = conn.execute("SELECT 1 FROM bookings WHERE doctor_id=? AND visit_date=? AND visit_time=? AND token_number=? AND status!='Cancelled'", (doctor_id, visit_date, visit_time, token_number)).fetchone()
+            if exists: return jsonify({"error": "That booking number has already been taken. Please choose another."}), 409
         else:
             doctor_name = str(data.get("doctorName") or "General Booking")[:120]
-        cur = conn.execute("""INSERT INTO bookings(patient_name,house_name,place,district,phone,op_number,doctor_id,doctor_name,visit_date,visit_time,reason)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (name, str(data.get("houseName", ""))[:120], str(data.get("place", ""))[:120], str(data.get("district", ""))[:120], phone, str(data.get("opNumber", ""))[:40], doctor_id, doctor_name, visit_date, visit_time, str(data.get("reason", ""))[:1000]))
+            token_number = None
+        cur = conn.execute("""INSERT INTO bookings(patient_name,house_name,place,district,phone,op_number,doctor_id,doctor_name,visit_date,visit_time,token_number,reason)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (name, str(data.get("houseName", ""))[:120], str(data.get("place", ""))[:120], str(data.get("district", ""))[:120], phone, str(data.get("opNumber", ""))[:40], doctor_id, doctor_name, visit_date, visit_time, token_number, str(data.get("reason", ""))[:1000]))
         booking_id = cur.lastrowid
         booking_no = f"SNH-{__import__('datetime').date.today():%Y%m%d}-{booking_id:05d}"
         conn.execute("UPDATE bookings SET booking_no=? WHERE id=?", (booking_no, booking_id))
@@ -194,53 +231,150 @@ def create_booking():
     return jsonify(booking_dict(row)), 201
 
 
+@app.get("/api/available-tokens")
+def available_tokens():
+    try: doctor_id=int(request.args.get("doctor_id", "")); visit_date=request.args.get("date", ""); visit_time=request.args.get("time", "")
+    except ValueError: return jsonify({"error":"Invalid doctor."}),400
+    with db() as conn:
+        row=conn.execute("SELECT data_json FROM doctors WHERE id=?",(doctor_id,)).fetchone()
+        if not row: return jsonify([])
+        d=json.loads(row["data_json"])
+        used={r[0] for r in conn.execute("SELECT token_number FROM bookings WHERE doctor_id=? AND visit_date=? AND visit_time=? AND status!='Cancelled' AND token_number IS NOT NULL",(doctor_id,visit_date,visit_time)).fetchall()}
+    return jsonify([n for n in range(int(d.get("tokenStart",1)),int(d.get("tokenEnd",50))+1) if n not in used])
+
+
 @app.get("/api/admin/bookings")
-@admin_required
+@login_required
 def list_bookings():
     with db() as conn:
-        rows = conn.execute("SELECT * FROM bookings ORDER BY created_at DESC, id DESC").fetchall()
-    return jsonify([booking_dict(row) for row in rows])
+        rows = [booking_dict(r) for r in conn.execute("SELECT * FROM bookings ORDER BY visit_date DESC, id DESC").fetchall()]
+    if session.get("role")=="doctor": rows=[r for r in rows if r.get("doctor_id")==session.get("doctor_id")]
+    return jsonify(rows)
 
 
-@app.patch("/api/admin/bookings/<int:booking_id>")
+@app.put("/api/admin/bookings/<int:booking_id>")
+@login_required
+@csrf_required
+def edit_booking(booking_id):
+    data=request.get_json(silent=True) or {}
+    with db() as conn:
+        row=conn.execute("SELECT * FROM bookings WHERE id=?",(booking_id,)).fetchone()
+        if not row: return jsonify({"error":"Booking not found."}),404
+        if session.get("role")=="doctor" and row["doctor_id"]!=session.get("doctor_id"):
+            return jsonify({"error":"You can only edit your own bookings."}),403
+        allowed={"patient_name","house_name","place","district","phone","op_number","visit_date","visit_time","reason","status"}
+        if session.get("role")=="doctor": allowed={"status","reason"}
+        changes={k:str(v).strip() for k,v in data.items() if k in allowed}
+        if "status" in changes and changes["status"] not in {"Pending","Confirmed","Cancelled","Completed"}: return jsonify({"error":"Invalid status."}),400
+        if changes:
+            sql=", ".join(f"{k}=?" for k in changes)
+            conn.execute(f"UPDATE bookings SET {sql},updated_at=CURRENT_TIMESTAMP WHERE id=?",(*changes.values(),booking_id))
+        return jsonify(booking_dict(conn.execute("SELECT * FROM bookings WHERE id=?",(booking_id,)).fetchone()))
+
+
+@app.delete("/api/admin/bookings/<int:booking_id>")
 @admin_required
 @csrf_required
-def update_booking(booking_id):
-    data = request.get_json(silent=True) or {}
-    status = str(data.get("status", "")).strip()
-    if status not in {"Pending", "Confirmed", "Cancelled", "Completed"}:
-        return jsonify({"error": "Invalid booking status."}), 400
+def delete_booking(booking_id):
     with db() as conn:
-        cur = conn.execute("UPDATE bookings SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (status, booking_id))
-        if not cur.rowcount:
-            return jsonify({"error": "Booking not found."}), 404
-        row = conn.execute("SELECT * FROM bookings WHERE id=?", (booking_id,)).fetchone()
-    return jsonify(booking_dict(row))
+        cur=conn.execute("DELETE FROM bookings WHERE id=?",(booking_id,))
+        if not cur.rowcount: return jsonify({"error":"Booking not found."}),404
+    return jsonify({"ok":True})
+
+
+@app.get("/api/admin/users")
+@admin_required
+def list_users():
+    with db() as conn:
+        rows=conn.execute("SELECT id,username,role,doctor_id,active,created_at FROM users ORDER BY id").fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.post("/api/admin/users")
+@admin_required
+@csrf_required
+def create_user():
+    d=request.get_json(silent=True) or {}; username=str(d.get("username","")).strip(); password=str(d.get("password", "")); role=d.get("role"); doctor_id=d.get("doctor_id")
+    if len(username)<3 or len(password)<8 or role not in {"admin","doctor"}: return jsonify({"error":"Username must be 3+ characters, password 8+ characters, and role valid."}),400
+    if role=="doctor":
+        try: doctor_id=int(doctor_id)
+        except (ValueError,TypeError): return jsonify({"error":"Select a doctor for this login."}),400
+        with db() as conn:
+            if not conn.execute("SELECT 1 FROM doctors WHERE id=?",(doctor_id,)).fetchone(): return jsonify({"error":"Doctor not found."}),400
+    else: doctor_id=None
+    try:
+        with db() as conn: cur=conn.execute("INSERT INTO users(username,password_hash,role,doctor_id) VALUES(?,?,?,?)",(username,generate_password_hash(password),role,doctor_id))
+        return jsonify({"id":cur.lastrowid,"username":username,"role":role,"doctor_id":doctor_id}),201
+    except sqlite3.IntegrityError: return jsonify({"error":"Username already exists."}),409
+
+
+@app.put("/api/admin/users/<int:user_id>")
+@admin_required
+@csrf_required
+def edit_user(user_id):
+    d=request.get_json(silent=True) or {}; username=str(d.get("username","")).strip(); role=d.get("role"); doctor_id=d.get("doctor_id")
+    if len(username)<3 or role not in {"admin","doctor"}: return jsonify({"error":"Enter a valid username and role."}),400
+    if role=="doctor":
+        try: doctor_id=int(doctor_id)
+        except (ValueError,TypeError): return jsonify({"error":"Select a doctor."}),400
+        with db() as conn:
+            if not conn.execute("SELECT 1 FROM doctors WHERE id=?",(doctor_id,)).fetchone(): return jsonify({"error":"Doctor not found."}),400
+    else: doctor_id=None
+    password=str(d.get("password", ""))
+    try:
+        with db() as conn:
+            if password:
+                if len(password)<8: return jsonify({"error":"Password must contain at least 8 characters."}),400
+                cur=conn.execute("UPDATE users SET username=?,role=?,doctor_id=?,password_hash=? WHERE id=?",(username,role,doctor_id,generate_password_hash(password),user_id))
+            else: cur=conn.execute("UPDATE users SET username=?,role=?,doctor_id=? WHERE id=?",(username,role,doctor_id,user_id))
+            if not cur.rowcount: return jsonify({"error":"User not found."}),404
+    except sqlite3.IntegrityError: return jsonify({"error":"Username already exists."}),409
+    return jsonify({"ok":True})
+
+
+@app.delete("/api/admin/users/<int:user_id>")
+@admin_required
+@csrf_required
+def delete_user(user_id):
+    if user_id==session.get("user_id"): return jsonify({"error":"You cannot delete your own active account."}),400
+    with db() as conn:
+        cur=conn.execute("DELETE FROM users WHERE id=?",(user_id,))
+        if not cur.rowcount: return jsonify({"error":"User not found."}),404
+    return jsonify({"ok":True})
+
+
+@app.post("/api/account/change-password")
+@login_required
+@csrf_required
+def change_password():
+    d=request.get_json(silent=True) or {}; old=str(d.get("currentPassword", "")); new=str(d.get("newPassword", ""))
+    if len(new)<8: return jsonify({"error":"New password must contain at least 8 characters."}),400
+    with db() as conn:
+        row=conn.execute("SELECT password_hash FROM users WHERE id=?",(session["user_id"],)).fetchone()
+        if not row or not check_password_hash(row["password_hash"],old): return jsonify({"error":"Current password is incorrect."}),400
+        conn.execute("UPDATE users SET password_hash=? WHERE id=?",(generate_password_hash(new),session["user_id"]))
+    return jsonify({"ok":True})
 
 
 @app.post("/api/admin/login")
 def admin_login():
-    data = request.get_json(silent=True) or {}
-    username = str(data.get("username", ""))
-    password = str(data.get("password", ""))
-    if secrets.compare_digest(username, ADMIN_USERNAME) and check_password_hash(ADMIN_PASSWORD_HASH, password):
-        session.clear()
-        session.permanent = True
-        session["admin_logged_in"] = True
-        session["csrf_token"] = secrets.token_urlsafe(32)
-        return jsonify({"ok": True, "csrfToken": session["csrf_token"]})
-    return jsonify({"error": "Invalid username or password."}), 401
+    data=request.get_json(silent=True) or {}; username=str(data.get("username", "")).strip(); password=str(data.get("password", ""))
+    with db() as conn: user=conn.execute("SELECT * FROM users WHERE username=? AND active=1",(username,)).fetchone()
+    if user and check_password_hash(user["password_hash"],password):
+        session.clear(); session.permanent=True; session["user_id"]=user["id"]; session["username"]=user["username"]; session["role"]=user["role"]; session["doctor_id"]=user["doctor_id"]; session["csrf_token"]=secrets.token_urlsafe(32)
+        return jsonify({"ok":True,"csrfToken":session["csrf_token"],"role":user["role"],"username":user["username"]})
+    return jsonify({"error":"Invalid username or password."}),401
 
 
 @app.get("/api/admin/session")
 def admin_session():
-    if session.get("admin_logged_in"):
-        return jsonify({"loggedIn": True, "csrfToken": session.get("csrf_token")})
-    return jsonify({"loggedIn": False})
+    if session.get("user_id"):
+        return jsonify({"loggedIn":True,"csrfToken":session.get("csrf_token"),"role":session.get("role"),"username":session.get("username")})
+    return jsonify({"loggedIn":False})
 
 
 @app.post("/api/admin/logout")
-@admin_required
+@login_required
 @csrf_required
 def admin_logout():
     session.clear()

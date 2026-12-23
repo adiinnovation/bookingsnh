@@ -54,3 +54,13 @@ The current booking flow sends requests to WhatsApp; it does not reserve or lock
 - Admins can open **/admin → Appointment bookings** to search/filter bookings, see patient and visit details, change status (Pending, Confirmed, Cancelled, Completed), and open a WhatsApp conversation with the patient.
 - The booking status initially remains Pending; it is not an automatically confirmed appointment.
 - For Render, attach a persistent disk and set `DATABASE_PATH=/var/data/santhi_booking.db` so booking records survive redeploys. Back up this database regularly and restrict admin credentials.
+
+
+## User accounts, doctor logins and token booking numbers
+
+- The first administrator account is created from `ADMIN_USERNAME` and `ADMIN_PASSWORD` when the database is initialized. Change these environment variables before first public deployment. After that, use **Change my password** in the dashboard to change the signed-in account password.
+- Administrators can create additional administrator accounts and doctor accounts from **User management**. A doctor account must be linked to one doctor profile.
+- Doctor accounts can view and update the status of bookings assigned to their linked doctor only. They cannot access doctor management or user management.
+- In Doctor management, set **Booking numbers from** and **Booking numbers to** for each doctor. Patients select an available number after choosing that doctor, date and OP time. A number is reserved for that doctor/date/session when the booking is saved. Cancelled bookings release the number.
+- Administrators can view, edit and delete bookings. Doctor profile records can also be edited or deleted.
+- Existing databases are upgraded automatically with the new users and token-number columns; keep a backup before upgrading a live hospital database.

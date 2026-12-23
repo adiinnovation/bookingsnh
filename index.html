@@ -157,6 +157,7 @@
             <div class="col-12"><label class="form-label" for="opNumber" data-i18n="opLabel">OP number (optional)</label><input class="form-control" id="opNumber" type="text" placeholder="Enter OP number if already registered" data-i18n-placeholder="opPlaceholder"></div>
             <div class="col-12"><label class="form-label" for="visitDate" data-i18n="date">Preferred date *</label><input class="form-control" id="visitDate" type="text" placeholder="Choose date" data-i18n-placeholder="chooseDate" readonly required autocomplete="off" aria-haspopup="dialog" aria-expanded="false"><div id="datePicker" class="date-picker mt-2" role="dialog" aria-label="Choose appointment date" data-i18n-aria="calendar" hidden><div class="calendar-head"><button type="button" id="prevMonth" aria-label="Previous month" data-i18n-aria="previousMonth">‹</button><strong id="calendarMonth"></strong><button type="button" id="nextMonth" aria-label="Next month" data-i18n-aria="nextMonth">›</button></div><div id="calendarWeekdays" class="calendar-grid calendar-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div id="calendarDays" class="calendar-grid"></div><div class="calendar-legend"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d92d20;margin-right:4px"></span><span data-i18n="leaveLegend">Red = doctor leave</span> &nbsp; • &nbsp; <span data-i18n="unavailableLegend">Grey = non-consulting / past / fully booked dates</span></div></div></div>
             <div class="col-12"><label class="form-label" for="visitTime" data-i18n="time">Preferred time</label><select class="form-select" id="visitTime" required><option value="" data-i18n="selectTime">Select preferred time</option></select></div>
+            <div class="col-12"><label class="form-label" for="tokenNumber">Available booking number *</label><select class="form-select" id="tokenNumber"><option value="">Select date, time and doctor first</option></select><div class="note mt-1">Booking numbers are assigned by the hospital for each doctor.</div></div>
             <div class="col-12"><div id="availabilityMessage" class="small rounded-3 p-2" style="display:none" role="status" aria-live="polite"></div></div>
             <div class="col-12"><label class="form-label" for="reason" data-i18n="reason">Reason for visit (optional)</label><textarea class="form-control" id="reason" rows="2" placeholder="Briefly describe the reason for appointment" data-i18n-placeholder="reasonPlaceholder"></textarea></div>
           </div>
@@ -433,6 +434,7 @@
         datePicker.hidden=true;
         populatePreferredTimes(dateInput.value,true);
         updateAvailabilityMessage(dateInput.value);
+        refreshBookingTokens();
         renderCalendar();
       });
       calendarDays.appendChild(button);
@@ -468,6 +470,7 @@
     document.getElementById("selectedDoctor").value=doctor.name+" — "+doctor.specialty;
     document.getElementById("modalDoctorName").textContent=doctor.name;
     populatePreferredTimes("",true);
+    document.getElementById("tokenNumber").innerHTML='<option value="">Select date and time first</option>';
     modal.show();
   }
   function openGeneralRequest(){
@@ -481,6 +484,13 @@
     populatePreferredTimes("",true);
     modal.show();
   }
+  async function refreshBookingTokens(){
+    const select=document.getElementById("tokenNumber"); select.innerHTML='<option value="">Loading available numbers…</option>';
+    if(!selectedDoctorProfile || !dateInput.value || !document.getElementById("visitTime").value){select.innerHTML='<option value="">Select doctor, date and time first</option>';return;}
+    try{const q=new URLSearchParams({doctor_id:selectedDoctorProfile.id,date:dateInput.value,time:document.getElementById("visitTime").value});const r=await fetch('/api/available-tokens?'+q.toString(),{cache:'no-store'});const nums=await r.json();select.innerHTML='<option value="">Select booking number</option>'+nums.map(n=>`<option value="${n}">${n}</option>`).join('');if(!nums.length)select.innerHTML='<option value="">No booking numbers available</option>';}catch(_){select.innerHTML='<option value="">Could not load booking numbers</option>';}
+  }
+  document.getElementById("visitTime").addEventListener('change',refreshBookingTokens);
+  dateInput.addEventListener('change',refreshBookingTokens);
   document.getElementById("bookingForm").addEventListener("submit",async e=>{
     e.preventDefault();
     const form=e.currentTarget, submitButton=form.querySelector('button[type="submit"]');
@@ -490,7 +500,7 @@
     const preferredTime=document.getElementById("visitTime").value;
     const message=document.getElementById("bookingSubmitMessage");
     message.className="small mt-2 text-danger"; message.textContent="";
-    if(!name || !phone || !date || !preferredTime){message.textContent=tr("required");return;}
+    if(!name || !phone || !date || !preferredTime || (selectedDoctorProfile && !document.getElementById("tokenNumber").value)){message.textContent=tr("required");return;}
     if(selectedDoctorProfile){
       const weekday=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date(date+"T12:00:00").getDay()];
       const isLeave=(selectedDoctorProfile.leaveDates||[]).includes(date), isComplete=(selectedDoctorProfile.bookingCompleteDates||[]).includes(date);
@@ -498,7 +508,7 @@
         message.textContent=isComplete?tr("bookingComplete"):tr("timeUnavailable"); return;
       }
     }
-    const payload={patientName:name,houseName:document.getElementById("houseName").value.trim(),place:document.getElementById("patientPlace").value.trim(),district:document.getElementById("patientDistrict").value.trim(),phone,opNumber:document.getElementById("opNumber").value.trim(),doctorId:selectedDoctorProfile?.id||null,doctorName:document.getElementById("selectedDoctor").value,visitDate:date,visitTime:preferredTime,reason:document.getElementById("reason").value.trim()};
+    const payload={patientName:name,houseName:document.getElementById("houseName").value.trim(),place:document.getElementById("patientPlace").value.trim(),district:document.getElementById("patientDistrict").value.trim(),phone,opNumber:document.getElementById("opNumber").value.trim(),doctorId:selectedDoctorProfile?.id||null,doctorName:document.getElementById("selectedDoctor").value,visitDate:date,visitTime:preferredTime,tokenNumber:document.getElementById("tokenNumber").value,reason:document.getElementById("reason").value.trim()};
     submitButton.disabled=true; submitButton.textContent="Saving booking…";
     // Reserve a browser tab during the user gesture so popup blockers do not block WhatsApp after the API call.
     const whatsappTab=window.open("about:blank","_blank");
@@ -511,7 +521,7 @@
       message.textContent="Booking saved. Your booking number is "+result.booking_no+". ";
       const shareLink=document.createElement("a"); shareLink.href=whatsappUrl; shareLink.target="_blank"; shareLink.rel="noopener"; shareLink.textContent="Open WhatsApp with booking details"; message.appendChild(shareLink);
       if(whatsappTab){whatsappTab.location.href=whatsappUrl;}
-      form.reset(); selectedDoctorProfile=null; document.getElementById("selectedDoctor").value=""; dateInput.value=""; datePicker.hidden=true; dateInput.setAttribute("aria-expanded","false"); document.getElementById("availabilityMessage").style.display="none"; calendarMonth=new Date(today.getFullYear(),today.getMonth(),1); populatePreferredTimes("",true); modal.hide();
+      form.reset(); document.getElementById("tokenNumber").innerHTML='<option value="">Select date, time and doctor first</option>'; selectedDoctorProfile=null; document.getElementById("selectedDoctor").value=""; dateInput.value=""; datePicker.hidden=true; dateInput.setAttribute("aria-expanded","false"); document.getElementById("availabilityMessage").style.display="none"; calendarMonth=new Date(today.getFullYear(),today.getMonth(),1); populatePreferredTimes("",true); modal.hide();
     }catch(err){if(whatsappTab)whatsappTab.close();message.textContent=err.message;}
     finally{submitButton.disabled=false;submitButton.textContent="Save booking & share on WhatsApp ↗";}
   });
