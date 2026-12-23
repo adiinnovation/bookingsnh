@@ -265,13 +265,25 @@ def edit_booking(booking_id):
         if not row: return jsonify({"error":"Booking not found."}),404
         if session.get("role")=="doctor" and row["doctor_id"]!=session.get("doctor_id"):
             return jsonify({"error":"You can only edit your own bookings."}),403
-        allowed={"patient_name","house_name","place","district","phone","op_number","visit_date","visit_time","reason","status"}
+        allowed={"patient_name","house_name","place","district","phone","op_number","visit_date","visit_time","reason","status","token_number"}
         if session.get("role")=="doctor": allowed={"status","reason"}
-        changes={k:str(v).strip() for k,v in data.items() if k in allowed}
+        changes={k:str(v).strip() for k,v in data.items() if k in allowed and k!="token_number"}
         if "status" in changes and changes["status"] not in {"Pending","Confirmed","Cancelled","Completed"}: return jsonify({"error":"Invalid status."}),400
+        if "token_number" in data and session.get("role")=="admin":
+            try: token=int(data["token_number"])
+            except (TypeError,ValueError): return jsonify({"error":"Booking number must be a whole number."}),400
+            if token<1: return jsonify({"error":"Booking number must be at least 1."}),400
+            doctor_row=conn.execute("SELECT data_json FROM doctors WHERE id=?",(row["doctor_id"],)).fetchone() if row["doctor_id"] else None
+            if not doctor_row: return jsonify({"error":"A doctor must be assigned before setting a booking number."}),400
+            doctor_data=json.loads(doctor_row[0])
+            if not int(doctor_data.get("tokenStart",1))<=token<=int(doctor_data.get("tokenEnd",50)): return jsonify({"error":f"Booking number must be between {doctor_data.get('tokenStart',1)} and {doctor_data.get('tokenEnd',50)} for this doctor."}),400
+            changes["token_number"]=token
         if changes:
             sql=", ".join(f"{k}=?" for k in changes)
-            conn.execute(f"UPDATE bookings SET {sql},updated_at=CURRENT_TIMESTAMP WHERE id=?",(*changes.values(),booking_id))
+            try:
+                conn.execute(f"UPDATE bookings SET {sql},updated_at=CURRENT_TIMESTAMP WHERE id=?",(*changes.values(),booking_id))
+            except sqlite3.IntegrityError:
+                return jsonify({"error":"That booking number is already assigned to another active booking for this doctor, date and session."}),409
         return jsonify(booking_dict(conn.execute("SELECT * FROM bookings WHERE id=?",(booking_id,)).fetchone()))
 
 
