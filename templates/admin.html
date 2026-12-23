@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#087f8c"><title>Admin Dashboard | Santhi Nursing Home</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root{--teal:#087f8c;--ink:#172b35;--muted:#71818a;--line:#e5edef;--bg:#f5f9fa}
+    body{background:var(--bg);color:var(--ink);font-family:Arial,sans-serif}.wrap{max-width:1100px;margin:28px auto;padding:0 14px}
+    .brand{font-weight:800;color:var(--teal);font-size:21px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 30px #153a470a}
+    .btn-primary{background:var(--teal);border-color:var(--teal)}.btn-primary:hover{background:#05636d;border-color:#05636d}.form-label{font-size:12px;font-weight:700}.form-control,.form-select{font-size:13px;border-radius:9px}.muted{color:var(--muted);font-size:12px}.doctor-row{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}.doctor-row img{width:48px;height:48px;object-fit:cover;border-radius:10px;background:#edf2f3}.days{display:flex;gap:12px;flex-wrap:wrap}.days label{font-size:12px}.hidden{display:none!important}.tag{font-size:11px;background:#eaf6f5;color:#05636d;padding:4px 8px;border-radius:20px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="d-flex align-items-center justify-content-between mb-3"><div><div class="brand">Santhi Nursing Home</div><div class="muted">Doctor management dashboard</div></div><a href="/" class="btn btn-outline-secondary btn-sm">View public website ↗</a></div>
+
+  <section id="loginPanel" class="panel mx-auto" style="max-width:430px">
+    <h4 class="mb-1">Admin login</h4><p class="muted mb-4">Sign in to manage doctor details and appointment availability.</p>
+    <form id="loginForm"><div class="mb-3"><label class="form-label">Username</label><input id="username" class="form-control" autocomplete="username" required></div>
+    <div class="mb-3"><label class="form-label">Password</label><input id="password" type="password" class="form-control" autocomplete="current-password" required></div>
+    <button class="btn btn-primary w-100" type="submit">Login securely</button><div id="loginError" class="text-danger small mt-3"></div></form>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3"><div><h4 class="mb-0">Doctor management</h4><div class="muted">Changes are saved to the central database and shown on the public website.</div></div><button id="logoutBtn" class="btn btn-outline-danger btn-sm">Logout</button></div>
+    <div class="row g-3">
+      <div class="col-lg-4"><div class="panel"><div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0">Doctors</h5><button id="newDoctorBtn" class="btn btn-primary btn-sm">+ Add doctor</button></div><div id="doctorList"></div></div></div>
+      <div class="col-lg-8"><div class="panel">
+        <div class="d-flex justify-content-between align-items-center mb-3"><h5 id="formTitle" class="mb-0">Add doctor</h5><span class="tag">Admin only</span></div>
+        <form id="doctorForm">
+          <input type="hidden" id="doctorId">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Doctor name *</label><input id="doctorName" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label">Degree / qualification</label><input id="degree" class="form-control" placeholder="MBBS, MD"></div>
+            <div class="col-md-6"><label class="form-label">Specialty / department *</label><input id="specialty" class="form-control" list="specialtyOptions" required><datalist id="specialtyOptions"><option>General Medicine</option><option>Pediatricics</option><option>Gynaecology</option><option>Dental</option><option>Casualty RMO</option><option>Gastro</option></datalist></div>
+            <div class="col-md-3"><label class="form-label">Experience</label><input id="experience" class="form-control" placeholder="10+ years"></div>
+            <div class="col-md-3"><label class="form-label">Consultation fee</label><input id="fee" class="form-control" value="Hospital to confirm"></div>
+            <div class="col-12"><label class="form-label">Doctor photo URL</label><input id="photo" type="url" class="form-control" placeholder="https://..."></div>
+            <div class="col-12"><label class="form-label d-block">Consulting weekdays</label><div class="days" id="daysGroup">
+              <label><input type="checkbox" value="Monday"> Mon</label><label><input type="checkbox" value="Tuesday"> Tue</label><label><input type="checkbox" value="Wednesday"> Wed</label><label><input type="checkbox" value="Thursday"> Thu</label><label><input type="checkbox" value="Friday"> Fri</label><label><input type="checkbox" value="Saturday"> Sat</label><label><input type="checkbox" value="Sunday"> Sun</label>
+            </div></div>
+            <div class="col-md-4"><label class="form-label">Normal OP timings (one per line)</label><textarea id="preferredTimes" class="form-control" rows="4" placeholder="Morning&#10;Evening"></textarea></div>
+            <div class="col-md-4"><label class="form-label">Leave dates (YYYY-MM-DD, one per line)</label><textarea id="leaveDates" class="form-control" rows="4" placeholder="2026-12-25"></textarea></div>
+            <div class="col-md-4"><label class="form-label">Booking-complete dates (YYYY-MM-DD, one per line)</label><textarea id="bookingCompleteDates" class="form-control" rows="4" placeholder="2026-12-26"></textarea></div>
+            <div class="col-12"><label class="form-label">Special sessions (JSON)</label><textarea id="specialSessions" class="form-control font-monospace" rows="4" placeholder='{"2026-12-30":["Morning"],"2026-12-31":["Evening"]}'>{}</textarea><div class="muted mt-1">Example: date key followed by the available session names. Use an empty array to close that date.</div></div>
+          </div>
+          <div id="formError" class="text-danger small mt-3"></div><div id="formSuccess" class="text-success small mt-3"></div>
+          <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary" type="submit">Save doctor</button><button class="btn btn-outline-secondary" type="button" id="clearBtn">Clear form</button><button class="btn btn-outline-danger ms-auto" type="button" id="deleteBtn" disabled>Delete doctor</button></div>
+        </form>
+      </div></div>
+    </div>
+  </section>
+</div>
+<script>
+let csrfToken = "";
+let currentDoctors = [];
+const $ = id => document.getElementById(id);
+async function api(url, options={}) {
+  const headers = {"Content-Type":"application/json", ...(options.headers||{})};
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const response = await fetch(url, {...options, headers, credentials:"same-origin"});
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+function showDashboard(){ $('loginPanel').classList.add('hidden'); $('dashboard').classList.remove('hidden'); loadDoctors(); }
+function lines(value){ return value.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean); }
+function resetForm(){ $('doctorForm').reset(); $('doctorId').value=''; $('fee').value='Hospital to confirm'; $('specialSessions').value='{}'; $('formTitle').textContent='Add doctor'; $('deleteBtn').disabled=true; $('formError').textContent=''; $('formSuccess').textContent=''; $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=false); }
+function selectDoctor(d){
+  $('doctorId').value=d.id; $('doctorName').value=d.name||''; $('degree').value=d.degree||''; $('specialty').value=d.specialty||''; $('experience').value=d.experience||''; $('fee').value=d.fee||''; $('photo').value=d.photo||'';
+  $('daysGroup').querySelectorAll('input').forEach(x=>x.checked=(d.days||[]).includes(x.value));
+  $('preferredTimes').value=(d.preferredTimes||[]).join('\n'); $('leaveDates').value=(d.leaveDates||[]).join('\n'); $('bookingCompleteDates').value=(d.bookingCompleteDates||[]).join('\n'); $('specialSessions').value=JSON.stringify(d.specialSessions||{},null,2);
+  $('formTitle').textContent='Edit doctor #'+d.id; $('deleteBtn').disabled=false; $('formError').textContent=''; $('formSuccess').textContent=''; window.scrollTo({top:0,behavior:'smooth'});
+}
+async function loadDoctors(){
+  currentDoctors=await api('/api/doctors');
+  $('doctorList').innerHTML=currentDoctors.map(d=>`<div class="doctor-row d-flex align-items-center gap-2"><img src="${escapeHtml(d.photo||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="flex-grow-1 min-w-0"><div class="fw-bold small">${escapeHtml(d.name)}</div><div class="muted">${escapeHtml(d.specialty)} · ID ${d.id}</div></div><button class="btn btn-outline-primary btn-sm" data-edit="${d.id}">Edit</button></div>`).join('') || '<p class="muted">No doctors added.</p>';
+  $('doctorList').querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>selectDoctor(currentDoctors.find(d=>d.id===Number(btn.dataset.edit)))));
+}
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='';try{const result=await api('/api/admin/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});csrfToken=result.csrfToken;showDashboard();}catch(err){$('loginError').textContent=err.message;}});
+$('newDoctorBtn').addEventListener('click',resetForm); $('clearBtn').addEventListener('click',resetForm);
+$('doctorForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('formError').textContent='';$('formSuccess').textContent='';
+  let specialSessions;try{specialSessions=JSON.parse($('specialSessions').value||'{}');if(!specialSessions||Array.isArray(specialSessions)||typeof specialSessions!=='object')throw new Error();}catch(_){$('formError').textContent='Special sessions must be valid JSON, for example {"2026-12-30":["Morning"]}.';return;}
+  const payload={name:$('doctorName').value.trim(),degree:$('degree').value.trim(),specialty:$('specialty').value.trim(),experience:$('experience').value.trim(),fee:$('fee').value.trim(),photo:$('photo').value.trim(),days:[...$('daysGroup').querySelectorAll('input:checked')].map(x=>x.value),preferredTimes:lines($('preferredTimes').value),leaveDates:lines($('leaveDates').value),bookingCompleteDates:lines($('bookingCompleteDates').value),specialSessions};
+  const id=$('doctorId').value;
+  try{const saved=await api(id?`/api/admin/doctors/${id}`:'/api/admin/doctors',{method:id?'PUT':'POST',body:JSON.stringify(payload)});$('formSuccess').textContent=`${saved.name} saved successfully.`;await loadDoctors();selectDoctor(saved);}catch(err){$('formError').textContent=err.message;}
+});
+$('deleteBtn').addEventListener('click',async()=>{const id=$('doctorId').value;if(!id)return;if(!confirm('Delete this doctor? This cannot be undone.'))return;try{await api('/api/admin/doctors/'+id,{method:'DELETE'});resetForm();await loadDoctors();}catch(err){$('formError').textContent=err.message;}});
+$('logoutBtn').addEventListener('click',async()=>{try{await api('/api/admin/logout',{method:'POST'});}finally{csrfToken='';$('dashboard').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('password').value='';}});
+(async()=>{try{const s=await api('/api/admin/session');if(s.loggedIn){csrfToken=s.csrfToken;showDashboard();}}catch(_){}})();
+</script>
+</body></html>

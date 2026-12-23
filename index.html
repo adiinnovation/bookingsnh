@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#087f8c">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="hospital-logo.svg">
+  <meta name="description" content="Book doctor appointments quickly and easily.">
+  <title>Santhi Nursing Home | Doctor Appointment Booking</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--teal:#087f8c;--teal-dark:#05636d;--mint:#e9f8f6;--ink:#172b35;--muted:#71818a;--line:#e8eef0;--bg:#f6fafb}
+    *{box-sizing:border-box} body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink)}
+    .app-shell{max-width:520px;margin:0 auto;min-height:100vh;background:#fff;box-shadow:0 0 45px #193d4a12;position:relative;padding-bottom:92px}
+    .topbar{padding:17px 20px;display:flex;align-items:center;justify-content:space-between;background:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:10px;font-family:Manrope,sans-serif;font-weight:800;font-size:20px;letter-spacing:-.7px}
+    .brand-mark{height:42px;width:42px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid var(--line);padding:3px}
+    .location{font-size:11px;color:var(--muted);line-height:1.2}.location strong{display:block;color:var(--ink);font-size:12px;margin-top:3px}
+    .hero{padding:23px 20px 22px;background:linear-gradient(135deg,#e9f8f6 0%,#f3fbfa 58%,#fff 100%);position:relative;overflow:hidden}
+    .hero:after{content:"+";position:absolute;right:23px;top:12px;font-size:105px;line-height:1;color:#087f8c0d;font-weight:800}
+    .eyebrow{color:var(--teal);font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase}
+    h1{font-family:Manrope,sans-serif;font-weight:800;letter-spacing:-1.5px;font-size:30px;line-height:1.15;margin:9px 0}
+    .hero p{font-size:13px;color:#62747c;max-width:290px;margin:0 0 17px}
+    .search-wrap{position:relative;z-index:2}.search-wrap input{border:1px solid #e0ebed;border-radius:14px;padding:14px 14px 14px 43px;font-size:13px;box-shadow:0 8px 22px #173e4a0a}
+    .search-icon{position:absolute;left:15px;top:12px;color:#7a9098;font-size:18px}
+    .section{padding:22px 18px 4px}.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+    .section h2{font-family:Manrope,sans-serif;font-size:17px;font-weight:800;margin:0;letter-spacing:-.4px}
+    .section-sub{font-size:11px;color:var(--muted);margin-top:3px}
+    .filter-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:1px 0 7px;overflow:visible}.filter-row::-webkit-scrollbar{display:none}
+    .filter-btn{width:100%;min-width:0;white-space:normal;line-height:1.25;border:1px solid var(--line);background:#fff;color:#5e7078;border-radius:12px;padding:10px 6px;font-size:11px;font-weight:700;overflow-wrap:anywhere}
+    .filter-btn.active{background:var(--teal);border-color:var(--teal);color:white}
+    .doctor-card{border:1px solid var(--line);border-radius:18px;padding:13px;margin-bottom:11px;display:flex;gap:12px;background:#fff;transition:.2s}
+    .doctor-card:hover{border-color:#b8dedd;box-shadow:0 9px 22px #123f4b0c;transform:translateY(-1px)}
+    .doctor-photo{width:83px;height:91px;flex:0 0 83px;object-fit:cover;border-radius:14px;background:#e9f1f2}
+    .doctor-info{min-width:0;flex:1}.doctor-name{font-weight:800;font-size:14px;margin:1px 0 3px}
+    .degree{font-size:10px;color:var(--muted);margin-bottom:6px}.specialty{display:inline-block;background:var(--mint);color:var(--teal-dark);font-size:10px;font-weight:700;border-radius:20px;padding:5px 8px}
+    .doctor-meta{display:flex;gap:11px;margin-top:8px;font-size:10px;color:#6f8189;flex-wrap:wrap}
+    .book-btn{background:var(--teal);border:0;color:white;border-radius:10px;padding:8px 12px;font-size:11px;font-weight:800;margin-top:9px}
+    .book-btn:hover,.primary-btn:hover{background:var(--teal-dark);color:#fff}
+    .empty-state{display:none;text-align:center;padding:30px 15px;color:var(--muted);font-size:13px}
+    .trust-strip{margin:17px 18px 0;padding:14px;border-radius:16px;background:#f2f8f9;display:flex;gap:12px;align-items:center}
+    .trust-icon{width:39px;height:39px;border-radius:13px;background:#d9f1ee;color:var(--teal);display:grid;place-items:center;font-size:19px;flex-shrink:0}
+    .trust-strip strong{font-size:12px;display:block}.trust-strip span{font-size:10px;color:var(--muted)}
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);height:72px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;z-index:25}
+    .nav-item{border:0;background:none;color:#8a9aa1;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700}.nav-item .nav-ico{font-size:19px}.nav-item.active{color:var(--teal)}
+    .modal-content{border:0;border-radius:22px;overflow:hidden}.modal-header{background:var(--mint);border:0;padding:18px 20px}.modal-title{font-family:Manrope,sans-serif;font-weight:800;font-size:18px}.modal-body{padding:20px}
+    .form-label{font-size:11px;font-weight:800;color:#52656d;margin-bottom:6px}.form-control,.form-select{font-size:13px;border-radius:11px;padding:11px 12px;border-color:#dfe8ea}
+    .primary-btn{background:var(--teal);border:0;color:#fff;border-radius:12px;padding:13px;font-size:13px;font-weight:800;width:100%}
+    .note{font-size:10px;color:#819198;line-height:1.5}.whatsapp-fab{position:fixed;right:max(18px,calc((100vw - 520px)/2 + 18px));bottom:88px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#20bd68;color:white;text-decoration:none;font-size:24px;box-shadow:0 8px 20px #20bd6845;z-index:19}
+
+    .top-actions{display:flex;align-items:center;gap:8px}.language-select{border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:#fff;color:var(--ink);font-size:11px;font-weight:700;max-width:104px}.install-btn{border:0;background:var(--teal);color:#fff;width:34px;height:34px;border-radius:50%;font-size:24px;line-height:1;font-weight:500;display:grid;place-items:center;box-shadow:0 4px 12px #087f8c35}.install-btn[hidden]{display:none}
+    .department-select-wrap{max-width:100%}.department-select-wrap .form-select{min-height:46px;font-weight:700;color:var(--ink);background-color:#fff;border:1px solid #dfe8ea;border-radius:12px;padding:11px 40px 11px 13px;font-size:13px}.date-picker{width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;box-shadow:0 12px 28px #173e4a14;position:relative;z-index:5}
+    .calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+    .calendar-head strong{font-size:12px;font-weight:800}
+    .calendar-head button{border:0;background:var(--mint);color:var(--teal-dark);width:28px;height:28px;border-radius:8px;font-size:20px;line-height:1}
+    .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;width:100%}
+    .calendar-weekdays span{font-size:9px;color:var(--muted);font-weight:800;padding:5px 0}
+    .calendar-day{border:0;background:#f4f8f9;color:var(--ink);border-radius:9px;min-width:0;width:100%;aspect-ratio:1/1;min-height:36px;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0}
+    .calendar-day:disabled{background:#f1f3f4;color:#c1c9cc;text-decoration:line-through;cursor:not-allowed}
+    .calendar-day.booking-complete-day:disabled{background:#d1d5db !important;color:#374151 !important;border:1px solid #9ca3af !important;text-decoration:line-through;opacity:1;cursor:not-allowed}
+    .calendar-day.leave-day:disabled{background:#ffd6d6 !important;color:#b42318 !important;border:1px solid #e5484d !important;box-shadow:inset 0 0 0 1px #e5484d;text-decoration:line-through;opacity:1;cursor:not-allowed}
+    .calendar-day:not(:disabled):hover,.calendar-day.selected{background:var(--teal);color:#fff}
+    .calendar-day.empty{visibility:hidden;pointer-events:none}.calendar-head button:disabled{opacity:.35;cursor:not-allowed}.calendar-weekdays span{min-width:0;overflow:hidden;text-overflow:clip}
+    .calendar-legend{font-size:9px;color:var(--muted);margin-top:8px;text-align:center}
+
+    @media(max-width:360px){.filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-btn{font-size:10px;padding:9px 5px}}
+    @media(min-width:700px){body{padding:20px 0}.app-shell{border-radius:25px;overflow:hidden;min-height:calc(100vh - 40px)}.topbar{position:relative}.bottom-nav{bottom:20px;border-radius:0 0 25px 25px}.whatsapp-fab{bottom:105px}}
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><img class="brand-mark" src="hospital-logo.svg" alt="Hospital logo"><span id="hospitalName">Santhi Nursing Home</span></div>
+    <div class="top-actions">
+      <select id="languageSelect" class="language-select" aria-label="ഭാഷ തിരഞ്ഞെടുക്കുക">
+        <option value="en" selected>English</option><option value="ml">മലയാളം</option>
+      </select>
+      <a href="/admin" class="btn btn-sm btn-outline-secondary" style="font-size:11px;font-weight:700;padding:7px 9px">Admin</a>
+      <button id="installApp" class="install-btn" type="button" aria-label="Install app" title="Install app">+</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <!--<div class="eyebrow">Simple • Secure • Convenient</div>-->
+  <!--  <h1><span data-i18n="heroTitle">നിങ്ങളുടെ ആരോഗ്യത്തിനായി<br>ഡോക്ടറെ കണ്ടെത്തൂ.</span></h1>-->
+    <p><span data-i18n="heroDesc">വിദഗ്ധ ഡോക്ടറെ തിരഞ്ഞെടുത്ത് ഏതാനും ഘട്ടങ്ങളിലൂടെ അപ്പോയിന്റ്മെന്റ് അഭ്യർത്ഥിക്കൂ.</span></p>
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input id="searchInput" class="form-control" type="search" placeholder="ഡോക്ടർ, വിഭാഗം അല്ലെങ്കിൽ യോഗ്യത തിരയുക..." data-i18n-placeholder="searchPlaceholder" aria-label="ഡോക്ടർമാരെ തിരയുക">
+    </div>
+  </section>
+
+<section class="section">
+    <div class="section-head"><div><h2 data-i18n="specialities">വിഭാഗങ്ങൾ തിരഞ്ഞെടുക്കുക</h2><div class="section-sub" data-i18n="chooseDepartment">ആരംഭിക്കാൻ ഒരു വിഭാഗം തിരഞ്ഞെടുക്കുക</div></div></div>
+    <div class="department-select-wrap">
+      <select id="departmentSelect" class="form-select" aria-label="Select department" data-i18n-aria="department">
+        <option value="All">All departments</option>
+        <option value="General Medicine">General Medicine</option>
+        <option value="Pediatricics">Pediatrics</option>
+        <option value="Gynaecology">Gynaecology</option>
+        <option value="Dental">Dental</option>
+        <option value="Casualty RMO">Casualty RMO</option>
+        <option value="Gastro">Gastroenterology</option>
+      </select>
+    </div>
+  </section>
+
+
+
+  
+
+  <section class="section pt-2">
+    <div class="section-head">
+      <div><h2 data-i18n="availableDoctors">ലഭ്യമായ ഡോക്ടർമാർ</h2><div class="section-sub"><span id="doctorCount">6</span> <span data-i18n="doctorCount">doctors available to choose from</span></div></div>
+      <span data-i18n="viewAll" style="font-size:10px;color:var(--teal);font-weight:800">VIEW ALL ↓</span>
+    </div>
+    <div id="doctorList"></div>
+    <div id="emptyState" class="empty-state">ഡോക്ടർമാരെ കണ്ടെത്താനായില്ല. മറ്റൊരു തിരച്ചിലോ വിഭാഗമോ തിരഞ്ഞെടുക്കുക.</div>
+  </section>
+
+  <!--<div class="trust-strip">
+    <div class="trust-icon">✓</div>
+    <div><strong>Easy appointment requests</strong><span>Your request is sent to our booking team through WhatsApp. Confirmation will be shared separately.</span></div>
+  </div>-->
+<div class="px-4 pt-4 text-center"><div class="note"><strong data-i18n="phoneLine">Phone: 0487-0542280, 2541098, 2540280, Mobile: 8606252280, 9447463280</strong> </div></div>
+
+  <nav class="bottom-nav" aria-label="Bottom navigation" data-i18n-aria="bottomNav">
+    <button class="nav-item active" onclick="window.scrollTo({top:0,behavior:'smooth'})"><span class="nav-ico">⌂</span><span data-i18n="home">Home</span></button>
+    <button class="nav-item" onclick="document.getElementById('doctorList').scrollIntoView({behavior:'smooth'})"><span class="nav-ico">⚕</span><span data-i18n="doctors">Doctors</span></button>
+    <button class="nav-item" onclick="openGeneralRequest()"><span class="nav-ico">▣</span><span data-i18n="generalBooking">General Booking</span></button>
+    <a class="nav-item text-decoration-none" href="tel:918589900277" target="_blank" rel="noopener"><span class="nav-ico">☏</span><span data-i18n="contact">Contact</span></a>
+  </nav>
+</div>
+
+<!-- <a class="whatsapp-fab" href="https://wa.me/918589900277?text=Hello%2C%20I%20would%20like%20to%20make%20a%20doctor%20appointment%20request." target="_blank" rel="noopener" aria-label="Contact on WhatsApp">☏</a>-->
+
+<div class="modal fade" id="bookingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div><div class="eyebrow" data-i18n="appointmentRequest">അപ്പോയിന്റ്മെന്റ് അഭ്യർത്ഥന</div><h5 class="modal-title" id="modalDoctorName">ഡോക്ടറെ ബുക്ക് ചെയ്യുക</h5></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" data-i18n-aria="close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="bookingForm">
+          <input type="hidden" id="selectedDoctor">
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label" for="patientName" data-i18n="patientName">Patient full name *</label><input class="form-control" id="patientName" required placeholder="Enter patient name" data-i18n-placeholder="namePlaceholder"></div>
+            <div class="col-12"><label class="form-label" for="houseName" data-i18n="houseName">House name</label><input class="form-control" id="houseName" placeholder="Enter house name" data-i18n-placeholder="housePlaceholder"></div>
+            <div class="col-12"><label class="form-label" for="patientPlace" data-i18n="place">Place</label><input class="form-control" id="patientPlace" placeholder="Enter place" data-i18n-placeholder="placePlaceholder"></div>
+            <div class="col-12"><label class="form-label" for="patientDistrict" data-i18n="district">District</label><input class="form-control" id="patientDistrict" placeholder="Enter district" data-i18n-placeholder="districtPlaceholder"></div>
+            <div class="col-12"><label class="form-label" for="patientPhone" data-i18n="mobile">Mobile number *</label><input class="form-control" id="patientPhone" type="tel" required pattern="[0-9+() -]{8,16}" placeholder="Your contact number" data-i18n-placeholder="phonePlaceholder"></div>
+            <div class="col-12"><label class="form-label" for="opNumber" data-i18n="opLabel">OP number (optional)</label><input class="form-control" id="opNumber" type="text" placeholder="Enter OP number if already registered" data-i18n-placeholder="opPlaceholder"></div>
+            <div class="col-12"><label class="form-label" for="visitDate" data-i18n="date">Preferred date *</label><input class="form-control" id="visitDate" type="text" placeholder="Choose date" data-i18n-placeholder="chooseDate" readonly required autocomplete="off" aria-haspopup="dialog" aria-expanded="false"><div id="datePicker" class="date-picker mt-2" role="dialog" aria-label="Choose appointment date" data-i18n-aria="calendar" hidden><div class="calendar-head"><button type="button" id="prevMonth" aria-label="Previous month" data-i18n-aria="previousMonth">‹</button><strong id="calendarMonth"></strong><button type="button" id="nextMonth" aria-label="Next month" data-i18n-aria="nextMonth">›</button></div><div id="calendarWeekdays" class="calendar-grid calendar-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div id="calendarDays" class="calendar-grid"></div><div class="calendar-legend"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d92d20;margin-right:4px"></span><span data-i18n="leaveLegend">Red = doctor leave</span> &nbsp; • &nbsp; <span data-i18n="unavailableLegend">Grey = non-consulting / past / fully booked dates</span></div></div></div>
+            <div class="col-12"><label class="form-label" for="visitTime" data-i18n="time">Preferred time</label><select class="form-select" id="visitTime" required><option value="" data-i18n="selectTime">Select preferred time</option></select></div>
+            <div class="col-12"><div id="availabilityMessage" class="small rounded-3 p-2" style="display:none" role="status" aria-live="polite"></div></div>
+            <div class="col-12"><label class="form-label" for="reason" data-i18n="reason">Reason for visit (optional)</label><textarea class="form-control" id="reason" rows="2" placeholder="Briefly describe the reason for appointment" data-i18n-placeholder="reasonPlaceholder"></textarea></div>
+          </div>
+          <div class="note mt-3 mb-3" data-i18n="note">By continuing, WhatsApp will open with your request details. Please review and press Send in WhatsApp. This is a request, not a confirmed appointment.</div>
+          <button class="primary-btn" type="submit" data-i18n="send">Send booking request on WhatsApp ↗</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Doctor details are loaded from the shared Flask + SQLite database.
+  let doctors = [];
+  let activeFilter = "All";
+  let selectedDoctorProfile = null;
+  const list = document.getElementById("doctorList");
+  const modal = new bootstrap.Modal(document.getElementById("bookingModal"));
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  let calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+  const translations = {
+    ml: {
+      hospital:"ശാന്തി നഴ്സിംഗ് ഹോം", heroTitle:"നിങ്ങളുടെ ആരോഗ്യത്തിനായി<br>ഡോക്ടറെ കണ്ടെത്തൂ.",
+      heroDesc:"വിദഗ്ധ ഡോക്ടറെ തിരഞ്ഞെടുത്ത് ഏതാനും ഘട്ടങ്ങളിലൂടെ അപ്പോയിന്റ്മെന്റ് അഭ്യർത്ഥിക്കൂ.",
+      searchPlaceholder:"ഡോക്ടർ, വിഭാഗം അല്ലെങ്കിൽ യോഗ്യത തിരയുക...", specialities:"വിഭാഗങ്ങൾ തിരഞ്ഞെടുക്കുക",
+      chooseDepartment:"ആരംഭിക്കാൻ ഒരു വിഭാഗം തിരഞ്ഞെടുക്കുക", availableDoctors:"ലഭ്യമായ ഡോക്ടർമാർ",
+      all:"എല്ലാ ഡോക്ടർമാരും", general:"ജനറൽ", pediatrics:"പീഡിയാട്രിക്സ്", gyn:"ഗൈനക്കോളജി",
+      dental:"ദന്തചികിത്സ", casualty:"കാഷ്വാലിറ്റി RMO", gastro:"ഗ്യാസ്ട്രോ",
+      noDoctors:"ഡോക്ടർമാരെ കണ്ടെത്താനായില്ല. മറ്റൊരു തിരച്ചിലോ വിഭാഗമോ തിരഞ്ഞെടുക്കുക.",
+      viewAll:"എല്ലാം കാണുക ↓", book:"അപ്പോയിന്റ്മെന്റ് ബുക്ക് ചെയ്യുക →",
+      consulting:"ദിവസങ്ങൾ", timing:"സമയം", experience:"പരിചയം", appointmentRequest:"അപ്പോയിന്റ്മെന്റ് അഭ്യർത്ഥന",
+      bookDoctor:"ഡോക്ടറെ ബുക്ക് ചെയ്യുക", patientName:"രോഗിയുടെ പൂർണ്ണ പേര് *", houseName:"വീട്ടുപേര്", place:"സ്ഥലം", district:"ജില്ല", mobile:"മൊബൈൽ നമ്പർ *",
+      housePlaceholder:"വീട്ടുപേര് നൽകുക", placePlaceholder:"സ്ഥലം നൽകുക", districtPlaceholder:"ജില്ല നൽകുക",
+      op:"OP നമ്പർ", optional:"(നിർബന്ധമില്ല)", namePlaceholder:"രോഗിയുടെ പേര് നൽകുക",
+      phonePlaceholder:"മൊബൈൽ നമ്പർ നൽകുക", opPlaceholder:"രജിസ്റ്റർ ചെയ്തിട്ടുണ്ടെങ്കിൽ OP നമ്പർ നൽകുക",
+      date:"ആവശ്യമായ തീയതി *", chooseDate:"തീയതി തിരഞ്ഞെടുക്കുക", time:"ആവശ്യമായ സമയം",
+      selectTime:"സമയം തിരഞ്ഞെടുക്കുക", reason:"സന്ദർശനത്തിനുള്ള കാരണം (നിർബന്ധമില്ല)",
+      note:"തുടരുമ്പോൾ നിങ്ങളുടെ അഭ്യർത്ഥനാ വിവരങ്ങളോടെ WhatsApp തുറക്കും. വിവരങ്ങൾ പരിശോധിച്ച് WhatsApp-ൽ Send അമർത്തുക. ഇത് അഭ്യർത്ഥന മാത്രമാണ്; സ്ഥിരീകരിച്ച അപ്പോയിന്റ്മെന്റ് അല്ല.",
+      opLabel:"OP നമ്പർ (നിർബന്ധമില്ല)", reasonPlaceholder:"അപ്പോയിന്റ്മെന്റിന്റെ കാരണം ചുരുക്കത്തിൽ എഴുതുക", home:"ഹോം", doctors:"ഡോക്ടർമാർ", generalBooking:"പൊതു ബുക്കിംഗ്", contact:"ബന്ധപ്പെടുക",
+      send:"WhatsApp വഴി ബുക്കിംഗ് അഭ്യർത്ഥിക്കുക ↗", morning:"രാവിലെ", evening:"വൈകുന്നേരം",
+      any:"ലഭ്യമായ ഏത് സമയവും", department:"വിഭാഗം തിരഞ്ഞെടുക്കുക", bottomNav:"പ്രധാന നാവിഗേഷൻ", calendar:"അപ്പോയിന്റ്മെന്റ് തീയതി തിരഞ്ഞെടുക്കുക", phoneLine:"ഫോൺ: 0487-0542280, 2541098, 2540280, മൊബൈൽ: 8606252280, 9447463280", weekdays:["ഞായർ","തിങ്കൾ","ചൊവ്വ","ബുധൻ","വ്യാഴം","വെള്ളി","ശനി"],
+      months:["ജനുവരി","ഫെബ്രുവരി","മാർച്ച്","ഏപ്രിൽ","മേയ്","ജൂൺ","ജൂലൈ","ഓഗസ്റ്റ്","സെപ്റ്റംബർ","ഒക്ടോബർ","നവംബർ","ഡിസംബർ"],
+      leave:"ഡോക്ടർ അവധിയിലാണ്. മറ്റൊരു തീയതി തിരഞ്ഞെടുക്കുക.", unavailable:"ഈ തീയതിയിൽ ഡോക്ടർ പരിശോധന നടത്തില്ല. മറ്റൊരു തീയതി തിരഞ്ഞെടുക്കുക.",
+      noSession:"ഈ തീയതിയിൽ OP സമയം ക്രമീകരിച്ചിട്ടില്ല. ആശുപത്രിയുമായി ബന്ധപ്പെടുക.",
+      bookingComplete:"ഈ ഡോക്ടറുടെ ഈ തീയതിയിലെ ബുക്കിംഗ് പൂർത്തിയായി. മറ്റൊരു തീയതി തിരഞ്ഞെടുക്കുക.", bookingCompleteShort:"ബുക്കിംഗ് പൂർത്തിയായി",
+      scheduled:"ഡോക്ടർ ഈ ദിവസം പരിശോധന നടത്തും. ലഭ്യമായ സമയം: ", final:"അന്തിമ സ്ഥിരീകരണം ആശുപത്രിയുടെ ലഭ്യതയ്ക്ക് വിധേയമാണ്.",
+      required:"രോഗിയുടെ വിവരങ്ങളും തീയതിയും OP സമയവും പൂരിപ്പിക്കുക.",
+      doctorCount:"ഡോക്ടർമാരിൽ നിന്ന് തിരഞ്ഞെടുക്കാം", viewAll:"എല്ലാം കാണുക ↓",
+      feeConfirm:"ആശുപത്രിയുമായി സ്ഥിരീകരിക്കുക", leaveLegend:"ചുവപ്പ് = ഡോക്ടർ അവധി",
+      unavailableLegend:"ചാരനിറം = പരിശോധനയില്ലാത്ത / കഴിഞ്ഞ / ബുക്കിംഗ് പൂർത്തിയായ തീയതികൾ",
+      previousMonth:"മുൻ മാസം", nextMonth:"അടുത്ത മാസം", close:"അടയ്ക്കുക",
+      noSpecificDoctor:"പ്രത്യേക ഡോക്ടറെ തിരഞ്ഞെടുത്തിട്ടില്ല", hello:"നമസ്കാരം, എനിക്ക് ഡോക്ടറുടെ അപ്പോയിന്റ്മെന്റ് അഭ്യർത്ഥിക്കണം.",
+      doctor:"ഡോക്ടർ", patient:"രോഗിയുടെ പേര്", patientMobile:"രോഗിയുടെ മൊബൈൽ", notProvided:"നൽകിയിട്ടില്ല",
+      preferredDate:"ആവശ്യമായ തീയതി", preferredTime:"ആവശ്യമായ സമയം", visitReason:"സന്ദർശനത്തിനുള്ള കാരണം",
+      confirmRequest:"ദയവായി ലഭ്യതയും അപ്പോയിന്റ്മെന്റ് സമയവും സ്ഥിരീകരിക്കുക.",
+      generalAppointment:"പൊതു അപ്പോയിന്റ്മെന്റ് അഭ്യർത്ഥന",
+      leaveDay:"ഡോക്ടർ അവധിയിലാണ്", pastDate:"കഴിഞ്ഞ തീയതി", nonConsulting:"പരിശോധനയില്ലാത്ത ദിവസം",
+      available:"ലഭ്യമാണ്", doctorNotConsulting:"ഡോക്ടർ ഈ ദിവസം പരിശോധന നടത്തുന്നില്ല.",
+      selectAnotherDay:"മറ്റൊരു പരിശോധനാ ദിവസം തിരഞ്ഞെടുക്കുക.", timeUnavailable:"തിരഞ്ഞെടുത്ത OP സമയം ലഭ്യമല്ല. ലഭ്യമായ സമയം തിരഞ്ഞെടുക്കുക."
+    },
+    en: {
+      hospital:"Santhi Nursing Home", heroTitle:"Find the doctor<br>for your health.",
+      heroDesc:"Choose a specialist and send your appointment request in just a few steps.",
+      searchPlaceholder:"Search doctor, speciality or degree...", specialities:"Explore Specialities",
+      chooseDepartment:"Choose a department to get started", availableDoctors:"Available Doctors",
+      all:"All doctors", general:"General", pediatrics:"Pediatricics", gyn:"Gynaecology",
+      dental:"Dental", casualty:"Casualty RMO", gastro:"Gastro",
+      noDoctors:"No doctors found. Try another search or speciality.", viewAll:"VIEW ALL ↓",
+      book:"Book appointment →", consulting:"Consulting", timing:"Timing", experience:"Experience",
+      appointmentRequest:"Appointment request", bookDoctor:"Book a doctor", patientName:"Patient full name *",
+      houseName:"House name", place:"Place", district:"District",
+      housePlaceholder:"Enter house name", placePlaceholder:"Enter place", districtPlaceholder:"Enter district",
+      mobile:"Mobile number *", op:"OP number", optional:"(optional)", namePlaceholder:"Enter patient name",
+      phonePlaceholder:"Your contact number", opPlaceholder:"Enter OP number if already registered",
+      date:"Preferred date *", chooseDate:"Choose date", time:"Preferred time", selectTime:"Select preferred time",
+      reason:"Reason for visit (optional)", opLabel:"OP number (optional)", reasonPlaceholder:"Briefly describe the reason for appointment", home:"Home", doctors:"Doctors", generalBooking:"General Booking", contact:"Contact", note:"By continuing, WhatsApp will open with your request details. Please review and press Send in WhatsApp. This is a request, not a confirmed appointment.",
+      send:"Send booking request on WhatsApp ↗", morning:"Morning", evening:"Evening", any:"Any available time",
+      department:"Select department", bottomNav:"Bottom navigation", calendar:"Choose appointment date", phoneLine:"Phone: 0487-0542280, 2541098, 2540280, Mobile: 8606252280, 9447463280",
+      weekdays:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],
+      months:["January","February","March","April","May","June","July","August","September","October","November","December"],
+      leave:"The doctor is on leave on this date. Please select another available date.",
+      unavailable:"The doctor does not consult on this date. Please select another date.",
+      noSession:"No OP session has been configured for this date. Please contact the hospital.",
+      bookingComplete:"Bookings for this doctor are complete on this date. Please select another date.", bookingCompleteShort:"Bookings complete",
+      scheduled:"The doctor is scheduled. Available OP times: ", final:"Final confirmation is subject to hospital availability.",
+      required:"Please complete the patient details, appointment date and preferred OP time.",
+      doctorCount:"doctors available to choose from", viewAll:"VIEW ALL ↓",
+      feeConfirm:"Confirm with hospital", leaveLegend:"Red = doctor leave",
+      unavailableLegend:"Grey = non-consulting / past / fully booked dates",
+      previousMonth:"Previous month", nextMonth:"Next month", close:"Close",
+      noSpecificDoctor:"No specific doctor selected", hello:"Hello, I would like to request a doctor appointment.",
+      doctor:"Doctor", patient:"Patient name", patientMobile:"Patient mobile", notProvided:"Not provided",
+      preferredDate:"Preferred date", preferredTime:"Preferred time", visitReason:"Reason",
+      confirmRequest:"Please confirm availability and appointment time.",
+      generalAppointment:"General appointment request",
+      leaveDay:"Doctor on leave", pastDate:"Past date", nonConsulting:"Non-consulting day",
+      available:"Available", doctorNotConsulting:"The doctor does not consult on this day.",
+      selectAnotherDay:"Please select another consulting day.", timeUnavailable:"The selected OP time is unavailable. Please choose an available time."
+    }
+  };
+  let currentLanguage = "en";
+  function tr(key){ return translations[currentLanguage][key] || translations.en[key] || key; }
+  function applyLanguage(lang){
+    currentLanguage = lang === "en" ? "en" : "ml";
+    document.documentElement.lang = currentLanguage;
+    document.getElementById("hospitalName").textContent = tr("hospital");
+    const departmentSelect=document.getElementById("departmentSelect");
+    const departmentLabels=currentLanguage==="ml"
+      ? {All:"എല്ലാ വിഭാഗങ്ങളും","General Medicine":"ജനറൽ മെഡിസിൻ",Pediatricics:"പീഡിയാട്രിക്സ്",Gynaecology:"ഗൈനക്കോളജി",Dental:"ദന്തചികിത്സ","Casualty RMO":"കാഷ്വാലിറ്റി RMO",Gastro:"ഗ്യാസ്ട്രോഎന്ററോളജി"}
+      : {All:"All departments","General Medicine":"General Medicine",Pediatricics:"Pediatrics",Gynaecology:"Gynaecology",Dental:"Dental","Casualty RMO":"Casualty RMO",Gastro:"Gastroenterology"};
+    [...departmentSelect.options].forEach(option=>option.textContent=departmentLabels[option.value] || option.value);
+    document.getElementById("emptyState").textContent=tr("noDoctors");
+    document.querySelectorAll("[data-i18n]").forEach(el=>{el.innerHTML=tr(el.dataset.i18n);});
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=tr(el.dataset.i18nPlaceholder));
+    document.querySelectorAll("[data-i18n-aria]").forEach(el=>el.setAttribute("aria-label",tr(el.dataset.i18nAria)));
+    document.getElementById("installApp").setAttribute("aria-label",currentLanguage==="ml"?"ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക":"Install app");
+    document.getElementById("installApp").title=currentLanguage==="ml"?"ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക":"Install app";
+    document.getElementById("modalDoctorName").textContent=selectedDoctorProfile ? selectedDoctorProfile.name : tr("bookDoctor");
+    document.querySelectorAll("[data-translate-key]").forEach(el=>el.textContent=tr(el.dataset.translateKey));
+    const timePlaceholder=document.querySelector("#visitTime option[value='']");
+    if(timePlaceholder) timePlaceholder.textContent=tr("selectTime");
+    renderDoctors();
+    if(!datePicker.hidden) renderCalendar();
+  }
+  document.getElementById("languageSelect").addEventListener("change",e=>applyLanguage(e.target.value));
+
+  function escapeHtml(value){
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;", "'":"&#39;"}[ch]));
+  }
+  function renderDoctors(){
+    const departmentSelect=document.getElementById("departmentSelect");
+    const existingValues=new Set([...departmentSelect.options].map(o=>o.value));
+    [...new Set(doctors.map(d=>d.specialty).filter(Boolean))].forEach(specialty=>{
+      if(!existingValues.has(specialty)){
+        const option=document.createElement("option"); option.value=specialty; option.textContent=specialty; departmentSelect.appendChild(option);
+      }
+    });
+    const query = document.getElementById("searchInput").value.toLowerCase().trim();
+    const filtered = doctors.filter(d => (activeFilter === "All" || d.specialty === activeFilter) &&
+      [d.name,d.degree,d.specialty].join(" ").toLowerCase().includes(query));
+    document.getElementById("doctorCount").textContent = filtered.length;
+    document.getElementById("emptyState").style.display = filtered.length ? "none" : "block";
+    list.innerHTML = filtered.map(d => `
+      <article class="doctor-card">
+        <img class="doctor-photo" src="${escapeHtml(d.photo)}" alt="${escapeHtml(d.name)}" loading="lazy" onerror="this.src='https://placehold.co/300x340/e9f1f2/087f8c?text=Doctor'">
+        <div class="doctor-info">
+          <div class="doctor-name">${escapeHtml(d.name)}</div>
+          <div class="degree">${escapeHtml(d.degree)}</div>
+          <span class="specialty">${escapeHtml(translateSpecialty(d.specialty))}</span>
+          <div class="doctor-meta"><span>✦ ${escapeHtml(d.experience)} ${tr("experience")}</span><span>₹ ${escapeHtml(d.fee==="Hospital to confirm"?tr("feeConfirm"):d.fee)}</span></div>
+          <div class="doctor-meta"><span>▦ ${tr("consulting")}: ${d.days.map(day=>translateDay(day)).join(", ")}</span></div>
+          <div class="doctor-meta"><span>◷ ${tr("timing")}: ${(d.preferredTimes || ["Any available time"]).map(translateTime).join(", ")}</span></div>
+          <button class="book-btn" type="button" onclick="openBooking(${d.id})">${tr("book")}</button>
+        </div>
+      </article>`).join("");
+  }
+  function translateSpecialty(value){const map={"General Medicine":"general","Pediatricics":"pediatrics","Gynaecology":"gyn","Dental":"dental","Casualty RMO":"casualty","Gastro":"gastro"};return map[value]?tr(map[value]):value;}
+  function translateDay(day){const index=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].indexOf(day);return index<0?day:tr("weekdays")[index];}
+  function translateTime(value){return value==="Morning"?tr("morning"):value==="Evening"?tr("evening"):value==="Any available time"?tr("any"):value;}
+  const dateInput = document.getElementById("visitDate");
+  const datePicker = document.getElementById("datePicker");
+  const calendarDays = document.getElementById("calendarDays");
+  function dateKey(date){
+    const y=date.getFullYear(), m=String(date.getMonth()+1).padStart(2,"0"), d=String(date.getDate()).padStart(2,"0");
+    return `${y}-${m}-${d}`;
+  }
+  function isDoctorOnLeave(date){
+    return !!selectedDoctorProfile &&
+      (selectedDoctorProfile.leaveDates || []).includes(dateKey(date));
+  }
+  // Dates on which this doctor's appointment slots are fully booked.
+  function isDoctorBookingComplete(date){
+    return !!selectedDoctorProfile &&
+      (selectedDoctorProfile.bookingCompleteDates || []).includes(dateKey(date));
+  }
+  function getPreferredTimesForDate(date){
+    if(!selectedDoctorProfile) return ["Morning","Evening","Any available time"];
+    const specialSessions=selectedDoctorProfile.specialSessions || {};
+    if(date && Object.prototype.hasOwnProperty.call(specialSessions,date)){
+      return specialSessions[date] || [];
+    }
+    return selectedDoctorProfile.preferredTimes || ["Any available time"];
+  }
+  function populatePreferredTimes(date, resetSelection=true){
+    const select=document.getElementById("visitTime");
+    const options=getPreferredTimesForDate(date);
+    select.innerHTML='<option value="" data-i18n="selectTime">Select preferred time</option>';
+    options.forEach(time=>{
+      const option=document.createElement("option");
+      option.value=time;
+      option.textContent=translateTime(time);
+      select.appendChild(option);
+    });
+    select.disabled=options.length===0;
+    if(resetSelection) select.value="";
+    if(date && selectedDoctorProfile && options.length===0){
+      const msg=document.getElementById("availabilityMessage");
+      msg.style.display="block";
+      msg.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      msg.textContent=tr("noSession");
+    }
+  }
+  function updateAvailabilityMessage(date){
+    const message=document.getElementById("availabilityMessage");
+    if(!date || !selectedDoctorProfile){message.style.display="none";return;}
+    const weekday=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date(date+"T12:00:00").getDay()];
+    const selectedTime=document.getElementById("visitTime").value;
+    message.style.display="block";
+    if((selectedDoctorProfile.bookingCompleteDates || []).includes(date)){
+      message.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      message.textContent=tr("bookingComplete");
+      return;
+    }
+    if((selectedDoctorProfile.leaveDates || []).includes(date)){
+      message.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      message.textContent=tr("leave");
+      return;
+    }
+    if(!selectedDoctorProfile.days.includes(weekday)){
+      message.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      message.textContent=tr("doctorNotConsulting")+" "+tr("selectAnotherDay");
+      return;
+    }
+    const validTimes=getPreferredTimesForDate(date);
+    if(validTimes.length===0){
+      message.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      message.textContent=tr("noSession");
+      return;
+    }
+    if(selectedTime && !validTimes.includes(selectedTime)){
+      message.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      message.textContent=tr("timeUnavailable");
+      return;
+    }
+    message.className="small rounded-3 p-2 text-success bg-success-subtle";
+    message.textContent=tr("scheduled")+validTimes.map(translateTime).join(", ")+". "+tr("final");
+  }
+  function renderCalendar(){
+    document.getElementById("calendarMonth").textContent=tr("months")[calendarMonth.getMonth()]+" "+calendarMonth.getFullYear();
+    const previousButton=document.getElementById("prevMonth");
+    previousButton.disabled = calendarMonth.getFullYear()===today.getFullYear() && calendarMonth.getMonth()===today.getMonth();
+    calendarDays.innerHTML="";
+    document.getElementById("calendarWeekdays").innerHTML=tr("weekdays").map(day=>`<span>${day}</span>`).join("");
+    const firstDay=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1).getDay();
+    const daysInMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate();
+    for(let i=0;i<firstDay;i++){
+      const blank=document.createElement("span"); blank.className="calendar-day empty"; calendarDays.appendChild(blank);
+    }
+    for(let day=1;day<=daysInMonth;day++){
+      const date=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),day);
+      const weekday=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][date.getDay()];
+      const isConsultingDay=!selectedDoctorProfile || selectedDoctorProfile.days.includes(weekday);
+      const isLeaveDate=isDoctorOnLeave(date);
+      const isBookingComplete=isDoctorBookingComplete(date);
+      const isPast=dateKey(date)<dateKey(today);
+      const button=document.createElement("button");
+      button.type="button"; button.className="calendar-day"; button.textContent=day;
+      button.disabled=isPast || !isConsultingDay || isLeaveDate || isBookingComplete;
+      if(isLeaveDate) button.classList.add("leave-day");
+      if(isBookingComplete) button.classList.add("booking-complete-day");
+      const unavailableReason=isPast?tr("pastDate"):(isBookingComplete?tr("bookingCompleteShort"):(isLeaveDate?tr("leaveDay"):(!isConsultingDay?tr("nonConsulting"):tr("available"))));
+      button.setAttribute("aria-label",date.toDateString()+" — "+unavailableReason);
+      if(isLeaveDate) button.title=tr("leaveDay");
+      if(isBookingComplete) button.title=tr("bookingCompleteShort");
+      if(dateInput.value===dateKey(date))button.classList.add("selected");
+      button.addEventListener("click",()=>{
+        if(button.disabled)return;
+        dateInput.value=dateKey(date);
+        dateInput.setAttribute("aria-expanded","false");
+        datePicker.hidden=true;
+        populatePreferredTimes(dateInput.value,true);
+        updateAvailabilityMessage(dateInput.value);
+        renderCalendar();
+      });
+      calendarDays.appendChild(button);
+    }
+  }
+  document.getElementById("visitTime").addEventListener("change",()=>updateAvailabilityMessage(dateInput.value));
+  dateInput.addEventListener("click",()=>{
+    datePicker.hidden=!datePicker.hidden;
+    dateInput.setAttribute("aria-expanded",String(!datePicker.hidden));
+    if(!datePicker.hidden)renderCalendar();
+  });
+  document.getElementById("prevMonth").addEventListener("click",()=>{
+    const candidate=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);
+    const firstAllowedMonth=new Date(today.getFullYear(),today.getMonth(),1);
+    if(candidate>=firstAllowedMonth){calendarMonth=candidate;renderCalendar();}
+  });
+  document.getElementById("nextMonth").addEventListener("click",()=>{
+    calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar();
+  });
+  document.getElementById("searchInput").addEventListener("input",renderDoctors);
+  document.getElementById("departmentSelect").addEventListener("change",e=>{
+    activeFilter=e.target.value;
+    renderDoctors();
+  });
+  function openBooking(id){
+    const doctor=doctors.find(d=>d.id===id);
+    selectedDoctorProfile=doctor;
+    dateInput.value="";
+    datePicker.hidden=true;
+    dateInput.setAttribute("aria-expanded","false");
+    document.getElementById("availabilityMessage").style.display="none";
+    calendarMonth=new Date(today.getFullYear(),today.getMonth(),1);
+    document.getElementById("selectedDoctor").value=doctor.name+" — "+doctor.specialty;
+    document.getElementById("modalDoctorName").textContent=doctor.name;
+    populatePreferredTimes("",true);
+    modal.show();
+  }
+  function openGeneralRequest(){
+    selectedDoctorProfile=null;
+    dateInput.value="";
+    datePicker.hidden=true;
+    dateInput.setAttribute("aria-expanded","false");
+    document.getElementById("availabilityMessage").style.display="none";
+    document.getElementById("selectedDoctor").value=tr("noSpecificDoctor");
+    document.getElementById("modalDoctorName").textContent=tr("generalAppointment");
+    populatePreferredTimes("",true);
+    modal.show();
+  }
+  document.getElementById("bookingForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const name=document.getElementById("patientName").value.trim();
+    const phone=document.getElementById("patientPhone").value.trim();
+    const date=document.getElementById("visitDate").value;
+    const preferredTime=document.getElementById("visitTime").value;
+    if(!name || !phone || !date || !preferredTime){
+      document.getElementById("availabilityMessage").style.display="block";
+      document.getElementById("availabilityMessage").className="small rounded-3 p-2 text-danger bg-danger-subtle";
+      document.getElementById("availabilityMessage").textContent=tr("required");
+      return;
+    }
+    if(selectedDoctorProfile){
+      const weekday=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date(date+"T12:00:00").getDay()];
+      const isLeave=(selectedDoctorProfile.leaveDates || []).includes(date);
+      const isBookingComplete=(selectedDoctorProfile.bookingCompleteDates || []).includes(date);
+      const isConsulting=selectedDoctorProfile.days.includes(weekday);
+      const validTimes=getPreferredTimesForDate(date);
+      if(isLeave || isBookingComplete || !isConsulting || !validTimes.includes(preferredTime)){
+        const msg=document.getElementById("availabilityMessage");
+        msg.style.display="block";
+        msg.className="small rounded-3 p-2 text-danger bg-danger-subtle";
+        msg.textContent=isBookingComplete
+          ? tr("bookingComplete")
+          : (isLeave
+          ? tr("leave")
+          : (!isConsulting
+            ? tr("doctorNotConsulting")+" "+tr("selectAnotherDay")
+            : tr("timeUnavailable")));
+        dateInput.value="";
+        populatePreferredTimes("",true);
+        return;
+      }
+    }
+    const details=[
+      tr("hello"),
+      "",
+      tr("doctor")+": "+document.getElementById("selectedDoctor").value,
+      tr("patient")+": "+name,
+      tr("houseName")+": "+(document.getElementById("houseName").value.trim()||tr("notProvided")),
+      tr("place")+": "+(document.getElementById("patientPlace").value.trim()||tr("notProvided")),
+      tr("district")+": "+(document.getElementById("patientDistrict").value.trim()||tr("notProvided")),
+      tr("patientMobile")+": "+phone,
+      tr("opLabel")+": "+(document.getElementById("opNumber").value.trim()||tr("notProvided")),
+      tr("preferredDate")+": "+date,
+      tr("preferredTime")+": "+translateTime(preferredTime),
+      tr("visitReason")+": "+(document.getElementById("reason").value.trim()||tr("notProvided")),
+      "",
+      tr("confirmRequest")
+    ].join("\n");
+    // Open WhatsApp with the complete booking message before clearing the form.
+    const whatsappUrl = "https://wa.me/918589900277?text=" + encodeURIComponent(details);
+    const whatsappTab = window.open(whatsappUrl, "_blank");
+
+    // Clear the form after handing the request to the browser/WhatsApp.
+    document.getElementById("bookingForm").reset();
+    selectedDoctorProfile = null;
+    document.getElementById("selectedDoctor").value = "";
+    dateInput.value = "";
+    datePicker.hidden = true;
+    dateInput.setAttribute("aria-expanded", "false");
+    document.getElementById("availabilityMessage").style.display = "none";
+    calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    populatePreferredTimes("", true);
+    modal.hide();
+
+    // If the browser blocked a new tab, continue to WhatsApp in this tab.
+    if (!whatsappTab) window.location.href = whatsappUrl;
+  });
+  document.getElementById("languageSelect").value="en";
+  async function loadDoctors(){
+    try{
+      const response=await fetch("/api/doctors", {cache:"no-store"});
+      if(!response.ok) throw new Error("Could not load doctor information.");
+      doctors=await response.json();
+      applyLanguage(currentLanguage);
+    }catch(error){
+      document.getElementById("doctorList").innerHTML='<div class="alert alert-warning small">Doctor information is temporarily unavailable. Please refresh or contact the hospital.</div>';
+      document.getElementById("doctorCount").textContent="0";
+    }
+  }
+  loadDoctors();
+
+  // Installable PWA: show the + control only when the browser offers installation.
+  let deferredInstallPrompt = null;
+  const installButton = document.getElementById("installApp");
+  window.addEventListener("beforeinstallprompt", event=>{
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.hidden = false;
+  });
+  installButton.addEventListener("click", async ()=>{
+    if(deferredInstallPrompt){
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installButton.hidden = true;
+    } else {
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const message = currentLanguage==="ml"
+        ? (isIOS
+          ? "Safari-യിലെ Share ബട്ടൺ അമർത്തി “Add to Home Screen” തിരഞ്ഞെടുക്കുക."
+          : "Chrome-യിലെ ⋮ മെനു തുറന്ന് “Install app” അല്ലെങ്കിൽ “Add to Home screen” തിരഞ്ഞെടുക്കുക.")
+        : (isIOS
+          ? "Tap the Share button in Safari, then choose “Add to Home Screen”."
+          : "Open the Chrome ⋮ menu and choose “Install app” or “Add to Home screen”.");
+      alert(message);
+    }
+  });
+  if("serviceWorker" in navigator && location.protocol!=="file:"){
+    window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  }
+</script>
+</body>
+</html>

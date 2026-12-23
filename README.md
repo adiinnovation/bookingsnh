@@ -1,0 +1,47 @@
+# Santhi Nursing Home – Public Booking + Admin Dashboard
+
+## Features
+- Public doctor appointment page: no patient login required.
+- Admin login at `/admin`.
+- Add, edit and delete doctors.
+- Manage consulting weekdays, leave dates, booking-complete dates, regular OP timings and date-wise special sessions.
+- Doctor details are stored in SQLite and returned to all public visitors through `/api/doctors`.
+- WhatsApp appointment request flow from the original frontend is retained.
+
+## Run locally on Windows
+1. Install Python 3.10 or later.
+2. Open Command Prompt in this folder.
+3. Create and activate a virtual environment:
+   ```bat
+   py -m venv venv
+   venv\Scripts\activate
+   ```
+4. Install packages:
+   ```bat
+   pip install -r requirements.txt
+   ```
+5. Copy `.env.example` to `.env` and change the `SECRET_KEY`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`. The app loads `.env` automatically. For the untouched local defaults only, the login is `admin` / `ChangeMe-2026!`; do not deploy with these defaults.
+6. Start the server:
+   ```bat
+   python app.py
+   ```
+7. Open `http://127.0.0.1:5000` for patients and `http://127.0.0.1:5000/admin` for admin.
+
+## Environment variables
+- `SECRET_KEY`: long random secret for signing sessions.
+- `ADMIN_USERNAME`: administrator username.
+- `ADMIN_PASSWORD`: administrator password (hashed for comparison; never put it in frontend code).
+- `DATABASE_PATH`: SQLite database file path.
+- `COOKIE_SECURE=true` when deployed over HTTPS.
+
+## Render deployment
+- Create a Python Web Service from this project repository.
+- Build command: `pip install -r requirements.txt`
+- Start command: `gunicorn app:app`
+- Add environment variables `SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `COOKIE_SECURE=true`.
+- Attach a Render Persistent Disk and set `DATABASE_PATH` to a path on that disk, for example `/var/data/santhi_booking.db`. Without persistent storage, SQLite data may be lost when the service is redeployed/restarted.
+
+## Important
+The initial six doctors are imported into SQLite the first time the app starts. After that, manage doctors in the Admin Dashboard. The public website does not ask patients to log in. Admin changes are shared because every browser reads the same server database.
+
+The current booking flow sends requests to WhatsApp; it does not reserve or lock appointment slots in a central booking ledger.

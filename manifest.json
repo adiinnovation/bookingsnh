@@ -1,0 +1,19 @@
+{
+  "name": "Santhi Nursing Home - Doctor Booking",
+  "short_name": "Santhi Nursing",
+  "description": "ശാന്തി നഴ്സിംഗ് ഹോം ഡോക്ടർ അപ്പോയിന്റ്മെന്റ് ബുക്കിംഗ്",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#087f8c",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "hospital-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
